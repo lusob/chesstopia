@@ -188,7 +188,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     board.setPosition(chess.fen(), [m.from, m.to]);
     thinking = false;
     if (checkEnd()) return;
-    status.textContent = chess.inCheck() ? `⚠️ ¡Jaque! ${t('battle.yourTurn')}` : t('battle.yourTurn');
+    status.textContent = chess.inCheck() ? `⚠️ ${t('battle.check')} ${t('battle.yourTurn')}` : t('battle.yourTurn');
   }
 
   function checkEnd(): boolean {
@@ -226,7 +226,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
         if (!def || minAtt < VALUE[p.type]) threatened.push(p.square);
       }
     board.setThreats(threatened);
-    status.textContent = threatened.length ? '👁 ¡Cuidado con las casillas rojas!' : '👁 Ninguna pieza en peligro';
+    status.textContent = threatened.length ? t('battle.threatsOn') : t('battle.threatsNone');
     renderHelps();
   }
 

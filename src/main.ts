@@ -10,11 +10,12 @@ import { openMenu } from './app/scenes/menu';
 import { openTechTree } from './app/scenes/tech';
 import { openShop } from './app/scenes/stats';
 import { popAll } from './app/router';
-import { setLang, t } from './i18n';
+import { detectLang, savedLang, setLang, t } from './i18n';
 import { setSoundEnabled } from './ui/sounds';
 import { toast } from './ui/dialogs';
 
-setLang('es');
+setLang(savedLang() ?? detectLang());
+document.querySelector('meta[name=description]')?.setAttribute('content', t('app.tagline'));
 document.title = t('app.title');
 store.setSaver(saveGame);
 

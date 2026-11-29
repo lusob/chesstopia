@@ -1,5 +1,6 @@
 // Diálogos, hojas inferiores y avisos (toasts).
 import { sfx } from './sounds';
+import { t } from '../i18n';
 
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -79,7 +80,7 @@ export function confirmDialog(msg: string): Promise<boolean> {
       'div',
       { class: 'confirm' },
       h('p', {}, msg),
-      h('div', { class: 'row' }, button('Cancelar', () => (close(), res(false)), 'btn ghost'), button('Sí', () => (close(), res(true)))),
+      h('div', { class: 'row' }, button(t('dlg.cancel'), () => (close(), res(false)), 'btn ghost'), button(t('dlg.yes'), () => (close(), res(true)))),
     );
     close = modal(content, { onClose: () => res(false) });
   });

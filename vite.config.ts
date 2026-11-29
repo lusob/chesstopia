@@ -13,8 +13,8 @@ export default defineConfig({
       manifest: {
         name: 'ChessTopia',
         short_name: 'ChessTopia',
-        description: 'Conquista el mundo resolviendo puzzles de ajedrez',
-        lang: 'es',
+        description: 'Conquer the world by solving chess puzzles · Conquista el mundo resolviendo puzzles de ajedrez',
+        lang: 'en',
         theme_color: '#2b6cb0',
         background_color: '#1a365d',
         display: 'standalone',

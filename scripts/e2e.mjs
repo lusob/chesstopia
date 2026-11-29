@@ -22,8 +22,8 @@ async function launch() {
 }
 
 const VIEWPORTS = {
-  ipad: devices['iPad (gen 7) landscape'],
-  mobile: devices['Pixel 7'],
+  ipad: { ...devices['iPad (gen 7) landscape'], locale: 'es-ES' },
+  mobile: { ...devices['Pixel 7'], locale: 'en-US' },
 };
 
 async function clickSquare(page, sq) {
@@ -56,6 +56,12 @@ async function steps(name, page, errors) {
   await page.waitForSelector('.cover .new-game');
   await page.waitForTimeout(900);
   await page.screenshot({ path: `${OUT}/${name}-0-cover.png` });
+  // Idioma según el navegador
+  const want = name === 'ipad' ? 'es' : 'en';
+  const lang = await page.evaluate(() => document.documentElement.lang);
+  if (lang !== want) throw new Error(`${name}: idioma ${lang}, se esperaba ${want}`);
+  const newGameText = await page.locator('.cover .new-game').innerText();
+  if (!newGameText.includes(want === 'es' ? 'Nueva partida' : 'New game')) throw new Error(`${name}: portada sin traducir (${newGameText})`);
   await page.goto(`${URL}?seed=42`);
   await page.waitForFunction(() => window.__ct?.game && window.__ct.store.state);
   await page.waitForTimeout(800);
@@ -124,7 +130,7 @@ async function steps(name, page, errors) {
   await page.waitForTimeout(500);
   // Batalla final: 10 minutos y sin pistas
   if (!(await page.locator('.battle-scene.final').count())) throw new Error(`${name}: la capital no abrió una batalla final`);
-  if (await page.locator('.battle-scene .helps button', { hasText: 'Pista' }).count()) throw new Error(`${name}: la batalla final no debería tener pistas`);
+  if (await page.locator('.battle-scene .helps button', { hasText: /Pista|Hint/ }).count()) throw new Error(`${name}: la batalla final no debería tener pistas`);
   const color = await page.evaluate(() => window.__ct.battle.playerColor);
   if (color === 'b') await page.waitForFunction(() => window.__ct.battle.chess.history().length === 1, null, { timeout: 30000 });
   const mv = await page.evaluate(() => {

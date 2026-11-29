@@ -1,5 +1,7 @@
 // Lecciones cortas: explicación + práctica interactiva con un puzzle fácil del tema.
 import type { ThemeId } from '../../progression/techTree';
+import { getLang } from '../../i18n';
+import { LESSONS_EN } from './en';
 
 export interface Lesson {
   emoji: string;
@@ -8,7 +10,7 @@ export interface Lesson {
   tip: string;
 }
 
-export const LESSONS: Record<ThemeId, Lesson> = {
+export const LESSONS_ES: Record<ThemeId, Lesson> = {
   mateIn1: {
     emoji: '♚',
     intro: 'El jaque mate gana la partida: el rey está atacado y no tiene escapatoria.',
@@ -94,3 +96,6 @@ export const LESSONS: Record<ThemeId, Lesson> = {
     tip: 'Fuerza al rival en cada jugada.',
   },
 };
+
+/** Lección del tema en el idioma actual. */
+export const lessonFor = (id: ThemeId): Lesson => (getLang() === 'es' ? LESSONS_ES : LESSONS_EN)[id];

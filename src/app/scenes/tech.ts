@@ -1,7 +1,7 @@
 // Árbol tecnológico (comprar temas con ★) y lecciones cortas.
 import { canResearch, MAX_TIER, TECHS, techById, type ThemeId } from '../../progression/techTree';
 import { techCost } from '../../progression/economy';
-import { LESSONS } from '../../ui/lessons';
+import { lessonFor } from '../../ui/lessons';
 import { store } from '../../state/store';
 import { buyTech, playerCities } from '../../world/world';
 import { t } from '../../i18n';
@@ -77,7 +77,7 @@ export function openTechTree() {
     const owned = s.techs.includes(id);
     const avail = canResearch(id, s.techs);
     const cost = techCost(id, playerCities(s).length);
-    const lesson = LESSONS[id];
+    const lesson = lessonFor(id);
     let close = () => {};
     const box = h(
       'div',
@@ -116,7 +116,7 @@ export function openTechTree() {
 }
 
 export function openLesson(id: ThemeId, onDone?: () => void) {
-  const l = LESSONS[id];
+  const l = lessonFor(id);
   let close = () => {};
   const box = h(
     'div',

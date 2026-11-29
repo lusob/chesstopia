@@ -1,57 +1,73 @@
 # ChessTopia ♟🏝
 
-Juego de estrategia por turnos en un mapa isométrico low-poly cuyo motor de progreso es el ajedrez.
-Pensado para niños de nivel intermedio (ELO 1000–1500): **conquistas pueblos resolviendo puzzles**,
-**compras tecnologías que son temas de ajedrez** (horquilla, clavada, mate en 2…) y **conquistas las
-capitales rivales ganando partidas completas** a jefes con ELO creciente (Stockfish con fuerza limitada).
+**Play it:** https://lusob.github.io/chesstopia/ · English & Español (follows your browser language)
 
-Todo es estático (GitHub Pages) y funciona offline como PWA.
+A turn-based strategy game on an isometric low-poly map where **chess is the engine of progress**.
+Made for kids who already play decently (puzzle rating ~1000–1500):
 
-## Cómo se juega
-- **Pueblos**: toca uno cercano y resuelve su puzzle para capturarlo. Cada ciudad da ★ por turno.
-- **Mejorar ciudades**: un puzzle más difícil (uno por ciudad y turno). Niveles altos dan más ★ y edificios.
-- **Tecnologías** (🧠): cada una desbloquea un tema de puzzles y una lección corta con práctica.
-- **Unidades**: se reclutan en tus ciudades con ★, exploran la niebla y dan **ayudas en batalla**
-  (♞ pista, ♝ ver amenazas, ♜ deshacer, ♛ todo).
-- **Ruinas y torres del maestro**: puzzles sorpresa con premios (★, 💎, mapa).
-- **Batallas**: rodea una capital rival con una unidad y desafía al jefe (5 tribus, ELO 800 → 1600).
-- **Desafío diario** (🔥) con racha, **tienda de tableros** (🎨, con 💎), **panel de padres** y
-  **modo infinito** al terminar la campaña.
+- **Conquer villages by solving chess puzzles** picked at your level (Lichess puzzles, Glicko-2 rating).
+- **Research techs that are chess themes**: fork, pin, back-rank mate, mate in 2… Each one unlocks
+  a new kind of puzzle plus a short lesson.
+- **Take rival capitals by beating their boss in a real game**: Stockfish with limited strength,
+  5 tribes from ELO 800 to 1600. 5-minute skirmishes and 10-minute final battles.
+- **Mistakes cost something**: hints count as a miss, leaving a puzzle counts as failing it, losing a
+  battle kills one of your units, and you get one attempt per village per turn.
 
-## Desarrollo
+No accounts, no ads, no server: it is a static site (GitHub Pages) and works offline as a PWA.
+
+## How to play
+- **Villages**: tap a nearby one and solve its puzzle to capture it. Each city yields ★ every turn.
+- **City upgrades**: a harder puzzle (once per city per turn). Higher levels give more ★.
+- **Tech** (🧠): every tech is a puzzle theme with a lesson and practice.
+- **Units**: recruited in your cities with ★. They explore the fog and give **helps in battle**
+  (♞ hint in skirmishes, ♝ show threats, ♜ +1 min on the clock, ♛ threats + time).
+- **Ruins and master towers**: one-shot surprise puzzles with rewards (★, 💎, map).
+- **Battles**: put a unit next to a rival city and challenge the tribe. The tougher the boss, the
+  bigger the victory celebration.
+- **Daily challenge** (🔥) with streaks, **board shop** (🎨, with 💎), **parents’ panel** with stats,
+  and **endless mode** after the campaign.
+
+## Development
 ```bash
 npm install
-npm run dev          # http://localhost:5173/chesstopia/   (?seed=123 para un mapa concreto)
-npm test             # vitest: rating, economía, mapa por semilla, validez de los puzzles
+npm run dev          # http://localhost:5173/chesstopia/   (?seed=123 for a given map)
+npm test             # vitest: rating, economy, seeded maps, puzzle validity, i18n
 npm run build && npm run preview
-npm run e2e          # Playwright (con preview arrancado): puzzle → captura → batalla, iPad y móvil
+npm run e2e          # Playwright (with preview running): puzzle → capture → battle, iPad (es) and phone (en)
 ```
+
+Stack: Vite + TypeScript, PixiJS (map), chess.js, Stockfish 17 WASM in a Web Worker, WebAudio
+synthesized sounds (no audio files), vite-plugin-pwa.
 
 ### Puzzles
-`public/puzzles/<tema>/<rango>.json` se genera con la base de datos de puzzles de
-[Lichess](https://database.lichess.org/#puzzles) (CC0):
+`public/puzzles/<theme>/<band>.json` is built from the [Lichess puzzle database](https://database.lichess.org/#puzzles) (CC0):
 ```bash
-npm run puzzles                                   # descarga los primeros ~60 MB y filtra
+npm run puzzles                                   # downloads the first ~60 MB and filters
 node scripts/build-puzzles.mjs --input lichess_db_puzzle.csv.zst --per-band 80
 ```
-Formato compacto por puzzle: `[id, fen, "jugadas uci", rating]`. La primera jugada la hace el rival.
+Compact format per puzzle: `[id, fen, "uci moves", rating]`. The first move is played by the opponent.
 
-### Motor
-`stockfish` (build WASM *lite single-thread*, no necesita cabeceras COOP/COEP) se copia de
-`node_modules` a `public/engine/` antes de `dev`/`build`. Licencia GPLv3.
+### Engine
+`stockfish` (WASM *lite single-thread* build, no COOP/COEP headers needed) is copied from
+`node_modules` to `public/engine/` before `dev`/`build`. GPLv3.
 
-## Estructura
+### Translations
+`src/i18n/es.ts` and `src/i18n/en.ts` (a test checks both have the same keys and placeholders),
+lessons in `src/ui/lessons/`. The language comes from `navigator.languages`; the ES/EN button on the
+cover overrides it.
+
+## Layout
 ```
 src/
-  app/        router, controlador del mapa (game.ts) y escenas (menú, puzzle, batalla, tecnologías, stats)
-  chess/      tablero táctil, puzzles, rating Glicko-2, cliente UCI de Stockfish
-  world/      generación del mapa por semilla y reglas (mover, capturar, niebla, turnos)
-  progression/ árbol tecnológico, economía, rivales
-  render/     PixiJS: proyección iso, arte low-poly, cámara, efectos
-  ui/         HUD, diálogos, sonidos (WebAudio), lecciones
-  i18n/       textos (español)
+  app/         router, map controller (game.ts) and scenes (menu, puzzle, battle, tech, stats)
+  chess/       touch board, puzzles, Glicko-2 rating, Stockfish UCI client
+  world/       seeded map generation and rules (move, capture, fog, turns)
+  progression/ tech tree, economy, rivals
+  render/      PixiJS: iso projection, low-poly art, camera, effects
+  ui/          HUD, dialogs, sounds (WebAudio), lessons, victory screen
+  i18n/        texts (Spanish, English)
 ```
 
-## Despliegue
-`.github/workflows/deploy.yml` ejecuta tests y build y publica `dist/` en GitHub Pages en cada push a
-`main` (activa *Settings → Pages → Source: GitHub Actions*).
+## Deploy
+`.github/workflows/deploy.yml` runs the tests and build and publishes `dist/` to GitHub Pages on every
+push to `main`.

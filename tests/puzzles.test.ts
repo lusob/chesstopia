@@ -5,7 +5,8 @@ import { Chess } from 'chess.js';
 import { parseRaw, PuzzleSession, selectFromPool, validatePuzzle, type Puzzle } from '../src/chess/puzzles';
 import { THEMES, type ThemeId } from '../src/progression/techTree';
 import { THEMES as SCRIPT_THEMES } from '../scripts/themes.mjs';
-import { LESSONS } from '../src/ui/lessons';
+import { LESSONS_ES } from '../src/ui/lessons';
+import { LESSONS_EN } from '../src/ui/lessons/en';
 
 const dir = path.resolve(__dirname, '../public/puzzles');
 const index = JSON.parse(fs.readFileSync(path.join(dir, 'index.json'), 'utf8'));
@@ -24,7 +25,8 @@ describe('base de puzzles', () => {
     expect([...SCRIPT_THEMES].sort()).toEqual([...THEMES].sort());
     for (const t of THEMES) {
       expect(index.themes[t], t).toBeTruthy();
-      expect(LESSONS[t], t).toBeTruthy();
+      expect(LESSONS_ES[t], t).toBeTruthy();
+      expect(LESSONS_EN[t]?.points.length, t).toBe(LESSONS_ES[t].points.length);
     }
   });
 

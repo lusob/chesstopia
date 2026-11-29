@@ -1605,3 +1605,16 @@ body.has-scene .tutorial {
     gap: 4px;
   }
 }
+.icon-disc.lang-btn {
+  font: 800 15px/1 var(--font, system-ui);
+  letter-spacing: 0.5px;
+}
+.cover-top {
+  position: relative;
+  z-index: 2;
+}
+@media (max-width: 600px) {
+  .cover-hero {
+    margin-top: 18px;
+  }
+}

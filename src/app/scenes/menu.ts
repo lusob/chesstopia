@@ -1,7 +1,7 @@
 // Portada / menú principal.
 import { store } from '../../state/store';
 import { deleteSave, exportSave, importSave } from '../../state/save';
-import { t } from '../../i18n';
+import { getLang, setLang, t } from '../../i18n';
 import { button, confirmDialog, h, toast } from '../../ui/dialogs';
 import { setSoundEnabled, sfx } from '../../ui/sounds';
 import { coverSvg } from '../../assets/cover';
@@ -126,6 +126,7 @@ export function openMenu(a: MenuActions) {
       has ? h('button', { class: 'icon-disc', 'aria-label': t('menu.export'), title: t('menu.export'), onclick: () => exportSave(store.s) }, '💾') : null,
       h('button', { class: 'icon-disc', 'aria-label': t('menu.import'), title: t('menu.import'), onclick: () => file.click() }, '📂'),
       has ? soundBtn : null,
+      h('button', { class: 'icon-disc lang-btn', 'aria-label': t('menu.lang'), title: t('menu.lang'), onclick: () => (setLang(getLang() === 'es' ? 'en' : 'es', true), location.reload()) }, getLang() === 'es' ? 'EN' : 'ES'),
     ),
     h(
       'div',

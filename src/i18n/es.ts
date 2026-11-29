@@ -19,6 +19,7 @@ export const es: Record<string, string> = {
   'menu.importOk': '¡Progreso cargado!',
   'menu.importBad': 'Ese archivo no es una partida válida',
   'menu.sound': 'Sonido',
+  'menu.lang': 'Idioma / Language',
   'menu.infinite': 'Modo infinito',
   'menu.offline': 'Listo para jugar sin conexión',
   'menu.updateReady': '✨ Hay una versión nueva: se aplicará la próxima vez que abras ChessTopia',
@@ -147,6 +148,7 @@ export const es: Record<string, string> = {
   'puzzle.ratingChange': 'Rating {from} → {to}',
   'puzzle.failed': 'Esta vez no… ¡la próxima sí!',
   'puzzle.loading': 'Buscando puzzle…',
+  'puzzle.loadError': '⚠️ No se pudo cargar el puzzle. ¿Sin conexión?',
   'puzzle.rating': 'Puzzle {r}',
   'puzzle.captured': '¡Pueblo conquistado!',
   'city.joined': '🏘 ¡{name} se une a tu tribu!',
@@ -158,6 +160,9 @@ export const es: Record<string, string> = {
   'battle.boss': 'Jefe {icon} · ELO {elo} · estilo {style}',
   'battle.thinking': 'El jefe está pensando…',
   'battle.yourTurn': 'Tu turno',
+  'battle.check': '¡Jaque!',
+  'battle.threatsOn': '👁 ¡Cuidado con las casillas rojas!',
+  'battle.threatsNone': '👁 Ninguna pieza en peligro',
   'battle.hint': 'Pista ({n})',
   'battle.threats': 'Amenazas ({n})',
   'battle.resign': 'Rendirse',
@@ -255,4 +260,7 @@ export const es: Record<string, string> = {
   'tut.3': 'Abre «Tecnologías» para aprender nuevos temas de ajedrez y desbloquear más pueblos.',
   'tut.4': 'Pulsa «Fin de turno» para cobrar tus ★. ¡Conquista todas las capitales rivales!',
   'tut.next': 'Vale',
+
+  'dlg.cancel': 'Cancelar',
+  'dlg.yes': 'Sí',
 };

@@ -73,7 +73,7 @@ export function openPuzzle(o: PuzzleOpts) {
   pickPuzzle(o.theme, o.target, exclude)
     .then((p) => start(p))
     .catch(() => {
-      setStatus('⚠️ No se pudo cargar el puzzle. ¿Sin conexión?', 'bad');
+      setStatus(t('puzzle.loadError'), 'bad');
       actions.append(button(t('hud.back'), () => pop()));
     });
 
