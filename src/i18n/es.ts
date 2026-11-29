@@ -125,6 +125,7 @@ export const es: Record<string, string> = {
   'unit.rook.desc': '+1 min de reloj en batalla',
   'unit.queen.desc': 'Rápida · amenazas y +1 min de reloj',
   'unit.moved': 'Ya ha actuado este turno: podrá moverse cuando pulses «Fin de turno»',
+  'unit.movedShort': 'Ya actuó: podrá moverse el próximo turno',
   'unit.range': 'Alcance: {n} casillas · ve {r} alrededor',
 
   'building.market': 'Mercado',
@@ -238,6 +239,12 @@ export const es: Record<string, string> = {
   'ach.campaign': '¡Campaña completada!',
   'ach.unlocked': '🏆 Logro: {name}',
 
+  'victory.title': '¡VICTORIA!',
+  'victory.epic': '¡ÉPICO!',
+  'victory.great': '¡GRAN VICTORIA!',
+  'victory.elo': 'Has vencido a un rival de ELO {elo}',
+  'victory.skirmish': 'El pueblo de {tribe} ya es tuyo',
+  'victory.final': '¡Has conquistado {tribe}!',
   'campaign.won': '¡Has conquistado el mundo! Ahora juega el modo infinito para seguir subiendo.',
   'infinite.title': 'Modo infinito',
   'infinite.desc': 'Puzzles de todos tus temas a tu nivel. ¿Hasta dónde llegas?',

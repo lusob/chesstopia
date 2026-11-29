@@ -6,12 +6,12 @@ import { Board } from '../../chess/board';
 import { getEngine } from '../../chess/engine.worker';
 import { uciToMove } from '../../chess/puzzles';
 import { engineSettings, pickMove, PLAYER_COLOR_CSS, TRIBES, type Tribe } from '../../progression/rivals';
-import { BATTLE_RULES, type BattleKind, type Helps, type UnitType } from '../../progression/economy';
+import { BATTLE_RULES, battleReward, celebrationTier, type BattleKind, type Helps, type UnitType } from '../../progression/economy';
 import { store } from '../../state/store';
 import { helpsText, t } from '../../i18n';
 import { button, confirmDialog, h, modal, toast } from '../../ui/dialogs';
 import { sfx } from '../../ui/sounds';
-import { fireworks, haptic } from '../../render/fx';
+import { celebrate } from '../../ui/celebrate';
 import { wait } from '../../render/tween';
 import { pop, push } from '../router';
 
@@ -236,13 +236,28 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     if (timer) clearInterval(timer);
     renderClocks();
     await wait(600);
-    const msg = o === 'win' ? (final ? t('battle.won', { tribe: t(tribe.key) }) : t('battle.wonSkirmish')) : o === 'lose' ? t('battle.lost') : t('battle.draw');
     if (o === 'win') {
-      sfx('win');
-      haptic([50, 50, 120]);
-      fireworks(final ? 3000 : 1500);
-    } else sfx('lose');
-    const box = h('div', { class: 'battle-end' }, h('div', { class: 'boss-big' }, o === 'win' ? '🏆' : o === 'draw' ? '🤝' : tribe.bossIcon), reason ? h('p', { class: 'muted' }, reason) : null, h('h2', {}, msg));
+      // Celebración por niveles: más espectáculo cuanto más fuerte es el rival
+      const elo = tribe.elo + rules.eloOffset;
+      const reward = battleReward(kind, elo);
+      el.dataset.finished = o;
+      await celebrate({
+        tier: celebrationTier(kind, elo),
+        title: t('victory.title'),
+        subtitle: t(final ? 'victory.final' : 'victory.skirmish', { tribe: t(tribe.key) }),
+        bossIcon: tribe.bossIcon,
+        tribeColor: tribe.colorCss,
+        elo,
+        stars: reward.stars,
+        gems: reward.gems,
+      });
+      pop();
+      onDone(o);
+      return;
+    }
+    const msg = o === 'lose' ? t('battle.lost') : t('battle.draw');
+    sfx('lose');
+    const box = h('div', { class: 'battle-end' }, h('div', { class: 'boss-big' }, o === 'draw' ? '🤝' : tribe.bossIcon), reason ? h('p', { class: 'muted' }, reason) : null, h('h2', {}, msg));
     let close = () => {};
     box.append(button(t('puzzle.continue'), () => (close(), pop(), onDone(o)), 'btn primary big continue-btn'));
     close = modal(box, { dismissable: false });

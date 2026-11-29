@@ -107,3 +107,16 @@ export function battleHelps(units: readonly { type: UnitType }[], kind: BattleKi
   );
   return { hint: Math.min(sum.hint, r.maxHints), threats: Math.min(sum.threats, r.maxThreats), time: Math.min(sum.time, r.maxTime) };
 }
+
+/** Recompensa de una victoria: crece con el ELO del rival (y más en las batallas finales). */
+export function battleReward(kind: BattleKind, elo: number): { stars: number; gems: number } {
+  const above = (base: number) => Math.max(0, elo - base);
+  if (kind === 'final') return { stars: 10 + Math.round(above(800) / 50), gems: 1 + Math.floor(above(800) / 200) };
+  return { stars: 4 + Math.round(above(600) / 100), gems: elo >= 1200 ? 1 : 0 };
+}
+
+/** Nivel de celebración (1–4): cuanto más fuerte el rival, más espectacular. */
+export function celebrationTier(kind: BattleKind, elo: number): 1 | 2 | 3 | 4 {
+  const e = elo + (kind === 'final' ? 150 : 0);
+  return e < 900 ? 1 : e < 1200 ? 2 : e < 1450 ? 3 : 4;
+}

@@ -1,5 +1,5 @@
 // Sonidos cortos sintetizados con WebAudio (sin ficheros: funcionan offline y pesan 0 KB).
-type Kind = 'move' | 'capture' | 'good' | 'wrong' | 'solved' | 'star' | 'levelup' | 'click' | 'fog' | 'win' | 'lose';
+type Kind = 'move' | 'capture' | 'good' | 'wrong' | 'solved' | 'star' | 'levelup' | 'click' | 'fog' | 'win' | 'lose' | 'epic' | 'drum' | 'tick';
 
 let ctx: AudioContext | null = null;
 let enabled = true;
@@ -90,6 +90,28 @@ export function sfx(kind: Kind) {
     case 'win':
       [523, 523, 523, 659, 784, 659, 784, 1047].forEach((f, i) => tone(f, i * 0.13, 0.25, 'triangle', 0.16));
       break;
+    case 'drum':
+      for (let i = 0; i < 14; i++) noise(i * 0.06, 0.08, 0.15 + i * 0.02, 120);
+      break;
+    case 'tick':
+      tone(1400 + Math.random() * 300, 0, 0.05, 'triangle', 0.07);
+      break;
+    case 'epic': {
+      // Fanfarria larga con acordes
+      const seq: [number[], number, number][] = [
+        [[392, 523], 0, 0.18],
+        [[392, 523], 0.2, 0.18],
+        [[392, 523], 0.4, 0.18],
+        [[523, 659, 784], 0.6, 0.5],
+        [[466, 587, 698], 1.1, 0.35],
+        [[523, 659, 784], 1.45, 0.3],
+        [[587, 740, 880], 1.75, 0.3],
+        [[659, 784, 1047], 2.05, 1.0],
+      ];
+      for (const [fs, at, d] of seq) for (const f of fs) tone(f, at, d, 'square', 0.05);
+      for (const [fs, at, d] of seq) tone(fs[0] / 2, at, d, 'triangle', 0.12);
+      break;
+    }
     case 'lose':
       [392, 370, 349, 330].forEach((f, i) => tone(f, i * 0.2, 0.3, 'triangle', 0.12));
       break;

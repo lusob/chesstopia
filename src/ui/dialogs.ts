@@ -87,10 +87,10 @@ export function confirmDialog(msg: string): Promise<boolean> {
 
 /** Hoja inferior (acciones de una casilla). */
 let sheetEl: HTMLElement | null = null;
-export function sheet(content: HTMLElement | null) {
+export function sheet(content: HTMLElement | null, cls = '') {
   sheetEl?.remove();
   sheetEl = null;
   if (!content) return;
-  sheetEl = h('div', { class: 'sheet' }, content);
+  sheetEl = h('div', { class: `sheet ${cls}` }, content);
   document.getElementById('app')!.append(sheetEl);
 }

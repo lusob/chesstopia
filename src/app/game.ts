@@ -3,7 +3,7 @@ import { MapView } from '../render/mapScene';
 import { store, type Unit } from '../state/store';
 import * as W from '../world/world';
 import { dist, mulberry32, type City, type Site } from '../world/mapgen';
-import { battleHelps, BATTLE_RULES, BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type UnitType } from '../progression/economy';
+import { battleHelps, battleReward, BATTLE_RULES, BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type UnitType } from '../progression/economy';
 import { PLAYER_COLOR_CSS, TRIBES } from '../progression/rivals';
 import { pieceDataUrl } from '../assets/pieces';
 import { techById, type ThemeId } from '../progression/techTree';
@@ -102,34 +102,42 @@ export class Game {
     this.lastTap = { x, y };
     this.lastTapUnit = showUnit;
     if (showUnit) {
-      parts.push(this.unitPanel(unit, true));
-      // Panel compacto para no tapar los puntos de movimiento
-      if (city || site) parts.push(button(`${city ? '🏘' : '🔎'} ${t('act.showTile')}`, () => this.info(x, y, false), 'btn small'));
-    } else if (city) parts.push(this.cityPanel(city));
+      // Barra fina (no un panel) para que se vean y se puedan tocar todos los puntos blancos
+      sheet(this.unitBar(unit, x, y, !!(city || site)), 'compact');
+      return;
+    }
+    if (city) parts.push(this.cityPanel(city));
     else if (site) parts.push(this.sitePanel(site));
     if (!parts.length) parts.push(h('div', { class: 'panel' }, h('h3', {}, t(`tile.${W.terrainAt(s, x, y)}`))));
-    sheet(h('div', { class: 'sheet-inner' }, ...parts, button('✕', () => (sheet(null), this.view.select(null), this.view.showTargets([])), 'btn icon ghost sheet-close')));
+    sheet(h('div', { class: 'sheet-inner' }, ...parts, button('✕', () => this.deselect(), 'btn icon ghost sheet-close')));
   }
 
-  private unitPanel(u: Unit, select: boolean): HTMLElement {
+  private deselect() {
+    sheet(null);
+    this.selectedUnit = null;
+    this.view.select(null);
+    this.view.showTargets([]);
+  }
+
+  private unitBar(u: Unit, x: number, y: number, hasTile: boolean): HTMLElement {
     const s = store.s;
     const targets = u.moved ? [] : W.moveTargets(s, u);
-    if (select && !u.moved) {
+    if (!u.moved) {
       this.selectedUnit = u.id;
       this.view.showTargets(targets);
+      // Si algún punto queda fuera de la zona visible, centramos la cámara en la unidad
+      const safe = (p: { x: number; y: number }) => p.x > 16 && p.x < innerWidth - 16 && p.y > 90 && p.y < innerHeight - 210;
+      if (!targets.every((tg) => safe(this.view.screenPos(tg.x, tg.y)))) void this.view.focus(u.x, u.y, this.view.getZoom(), 350, 0.42);
     }
+    const msg = u.moved ? `⏳ ${t('unit.movedShort')}` : targets.length ? `👉 ${t('act.moveHint')}` : t('act.noMoves');
     return h(
       'div',
-      { class: 'panel' },
-      h('h3', {}, `${this.unitIcon(u.type)} ${t(`unit.${u.type}`)}`),
-      h('p', { class: u.moved ? 'muted' : 'move-hint' }, u.moved ? `⏳ ${t('unit.moved')}` : targets.length ? `👉 ${t('act.moveHint')}` : t('act.noMoves')),
-      h('p', { class: 'muted small' }, t('unit.range', { n: UNITS[u.type].move, r: UNITS[u.type].reveal })),
-      h('p', { class: 'muted small' }, t(`unit.${u.type}.desc`)),
+      { class: 'unit-bar' },
+      h('img', { src: pieceDataUrl(UNITS[u.type].piece, 'w', PLAYER_COLOR_CSS), alt: '' }),
+      h('div', { class: 'ub-text' }, h('b', {}, t(`unit.${u.type}`)), h('small', {}, msg)),
+      hasTile ? button('🏘', () => this.info(x, y, false), 'btn icon ub-tile') : null,
+      button('✕', () => this.deselect(), 'btn icon ghost'),
     );
-  }
-
-  private unitIcon(type: UnitType) {
-    return { pawn: '♟', knight: '♞', bishop: '♝', rook: '♜', queen: '♛' }[type];
   }
 
   private cityPanel(c: City): HTMLElement {
@@ -371,7 +379,9 @@ export class Game {
         else fresh = W.conquerRivalVillage(st, c.id);
       });
       this.afterChange(kind === 'final' ? [1] : fresh);
-      this.reward(c, kind === 'final' ? 10 : 4);
+      const prize = battleReward(kind, TRIBES[tribeId].elo + BATTLE_RULES[kind].eloOffset);
+      store.update((st) => (st.gems += prize.gems));
+      this.reward(c, prize.stars);
       if (store.s.campaignWon) {
         fireworks(4000);
         toast(t('campaign.won'), 6000);

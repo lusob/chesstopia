@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { battleHelps, BATTLE_RULES, cityIncome, puzzleReward, techCost, turnIncome } from '../src/progression/economy';
+import { battleHelps, battleReward, BATTLE_RULES, celebrationTier, cityIncome, puzzleReward, techCost, turnIncome } from '../src/progression/economy';
 import { canResearch, STARTING_TECHS, TECHS } from '../src/progression/techTree';
 import { pickMove, TRIBES, engineSettings, STOCKFISH_MIN_ELO } from '../src/progression/rivals';
 import { generateWorld } from '../src/world/mapgen';
@@ -33,6 +33,17 @@ describe('economía', () => {
     expect(BATTLE_RULES.skirmish.minutes).toBeLessThan(BATTLE_RULES.final.minutes);
     expect(BATTLE_RULES.final.maxHints).toBe(0);
     expect(engineSettings(TRIBES[2], BATTLE_RULES.skirmish.eloOffset).blunderRate).toBeGreaterThan(engineSettings(TRIBES[2]).blunderRate);
+  });
+});
+
+describe('recompensa y celebración de victorias', () => {
+  it('crecen con el ELO del rival', () => {
+    expect(battleReward('final', 1600).stars).toBeGreaterThan(battleReward('final', 800).stars);
+    expect(battleReward('final', 800).stars).toBeGreaterThan(battleReward('skirmish', 800).stars);
+    expect(battleReward('final', 1600).gems).toBeGreaterThan(battleReward('final', 800).gems);
+    expect(celebrationTier('skirmish', 650)).toBe(1);
+    expect(celebrationTier('final', 1600)).toBe(4);
+    for (let e = 600; e < 1700; e += 50) expect(celebrationTier('final', e + 50)).toBeGreaterThanOrEqual(celebrationTier('final', e));
   });
 });
 

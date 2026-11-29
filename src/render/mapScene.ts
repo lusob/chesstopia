@@ -334,7 +334,7 @@ export class MapView {
   }
 
   /** Centra la cámara en una casilla. */
-  focus(x: number, y: number, zoom = this.zoom, ms = 600): Promise<void> {
+  focus(x: number, y: number, zoom = this.zoom, ms = 600, yFrac = 0.5): Promise<void> {
     const p = toScreen(x, y);
     const sx = this.world.x;
     const sy = this.world.y;
@@ -347,7 +347,7 @@ export class MapView {
         const z = lerp(sz, zoom, t);
         this.setZoom(z);
         this.world.x = lerp(sx, W / 2 - p.x * zoom, t);
-        this.world.y = lerp(sy, H / 2 - p.y * zoom, t);
+        this.world.y = lerp(sy, H * yFrac - p.y * zoom, t);
       },
       ease.inOutCubic,
     );

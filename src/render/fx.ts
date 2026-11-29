@@ -114,3 +114,79 @@ export function confetti(x: number, y: number) {
     ).onfinish = () => d.remove();
   }
 }
+
+/** Lluvia de confeti (y opcionalmente estrellas doradas) a pantalla completa. */
+export function confettiRain(ms = 3000, count = 120, stars = 0) {
+  const cv = document.createElement('canvas');
+  cv.className = 'fx-canvas';
+  const dpr = Math.min(2, window.devicePixelRatio || 1);
+  cv.width = innerWidth * dpr;
+  cv.height = innerHeight * dpr;
+  document.body.append(cv);
+  const ctx = cv.getContext('2d')!;
+  ctx.scale(dpr, dpr);
+  const colors = ['#f6e05e', '#f56565', '#48bb78', '#4299e1', '#ed64a6', '#9f7aea', '#ed8936'];
+  type P = { x: number; y: number; vx: number; vy: number; r: number; vr: number; w: number; h: number; c: string; star: boolean };
+  const ps: P[] = [];
+  const spawn = (star: boolean): P => ({
+    x: Math.random() * innerWidth,
+    y: -20 - Math.random() * innerHeight * 0.6,
+    vx: (Math.random() - 0.5) * 2,
+    vy: 2 + Math.random() * 3.5,
+    r: Math.random() * Math.PI,
+    vr: (Math.random() - 0.5) * 0.3,
+    w: 6 + Math.random() * 6,
+    h: 4 + Math.random() * 6,
+    c: colors[Math.floor(Math.random() * colors.length)],
+    star,
+  });
+  for (let i = 0; i < count; i++) ps.push(spawn(false));
+  for (let i = 0; i < stars; i++) ps.push(spawn(true));
+  const t0 = performance.now();
+  const frame = (now: number) => {
+    const el = now - t0;
+    ctx.clearRect(0, 0, innerWidth, innerHeight);
+    const fade = Math.min(1, Math.max(0, (ms - el) / 600));
+    ctx.globalAlpha = fade;
+    for (const p of ps) {
+      p.x += p.vx + Math.sin((el / 300) + p.r) * 0.6;
+      p.y += p.vy;
+      p.r += p.vr;
+      if (p.y > innerHeight + 20 && el < ms - 1200) Object.assign(p, spawn(p.star), { y: -20 });
+      ctx.save();
+      ctx.translate(p.x, p.y);
+      ctx.rotate(p.r);
+      if (p.star) {
+        ctx.font = '26px sans-serif';
+        ctx.fillStyle = '#f6c92e';
+        ctx.fillText('★', -9, 9);
+      } else {
+        ctx.fillStyle = p.c;
+        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+      }
+      ctx.restore();
+    }
+    if (el < ms) requestAnimationFrame(frame);
+    else cv.remove();
+  };
+  requestAnimationFrame(frame);
+  setTimeout(() => cv.remove(), ms + 500);
+}
+
+/** Temblor de pantalla. */
+export function shake(el: HTMLElement = document.body, strength = 10, ms = 500) {
+  const k: Keyframe[] = [];
+  for (let i = 0; i <= 8; i++) {
+    const f = (1 - i / 8) * strength;
+    k.push({ transform: `translate(${(Math.random() - 0.5) * 2 * f}px, ${(Math.random() - 0.5) * 2 * f}px)` });
+  }
+  el.animate(k, { duration: ms });
+}
+
+/** Destello blanco. */
+export function flash(ms = 450) {
+  const d = document.createElement('div');
+  d.className = 'fx-flash';
+  document.body.append(d);
+  d.animate([{ opacity: 0.95 }, { opacity: 0 }], { duration: ms, easing: 'ease-out' }).onfinish = () => d.remove();
+}
