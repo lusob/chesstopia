@@ -1,0 +1,76 @@
+import './style.css';
+import { registerSW } from 'virtual:pwa-register';
+import { store, newGameState, type GameState } from './state/store';
+import { loadGame, saveGame } from './state/save';
+import { generateWorld } from './world/mapgen';
+import { initialReveal } from './world/world';
+import { Game } from './app/game';
+import { mountHud } from './ui/hud';
+import { openMenu } from './app/scenes/menu';
+import { openTechTree } from './app/scenes/tech';
+import { openShop } from './app/scenes/stats';
+import { popAll } from './app/router';
+import { setLang, t } from './i18n';
+import { setSoundEnabled } from './ui/sounds';
+import { toast } from './ui/dialogs';
+
+setLang('es');
+document.title = t('app.title');
+store.setSaver(saveGame);
+
+const game = new Game();
+let started = false;
+
+function startWith(s: GameState) {
+  popAll();
+  store.set(s);
+  setSoundEnabled(s.sound);
+  game.load();
+  started = true;
+}
+
+function newGame(seed?: number) {
+  const sd = seed ?? Math.floor(Math.random() * 2 ** 31);
+  const s = newGameState(generateWorld(sd));
+  initialReveal(s);
+  startWith(s);
+}
+
+const menu = () =>
+  openMenu({
+    newGame: () => newGame(),
+    continueGame: () => {
+      if (!started && store.state) startWith(store.state);
+    },
+    loadState: (s) => startWith(s),
+    daily: () => game.daily(),
+    infinite: () => game.infinite(),
+  });
+
+async function boot() {
+  await game.init(document.getElementById('map-root')!);
+  mountHud(document.getElementById('hud')!, {
+    onTech: () => openTechTree(),
+    onEndTurn: () => void game.endTurn(),
+    onMenu: () => menu(),
+    onDaily: () => game.daily(),
+    onShop: () => openShop(),
+  });
+  const saved = loadGame();
+  if (saved) store.state = saved;
+  // Semilla fija por URL (?seed=123) para pruebas reproducibles
+  const seed = new URLSearchParams(location.search).get('seed');
+  if (seed) {
+    newGame(Number(seed));
+    return;
+  }
+  if (saved) startWith(saved);
+  menu();
+}
+
+void boot();
+
+registerSW({
+  immediate: true,
+  onOfflineReady: () => toast(t('menu.offline')),
+});

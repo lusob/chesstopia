@@ -1,0 +1,249 @@
+// Partidas contra una tribu (Stockfish con ELO limitado):
+// - escaramuza (pueblo rival): 5+3, el jefe algo más flojo, como mucho 1 pista;
+// - batalla final (capital): 10+5, a fuerza completa y sin pistas.
+import { Chess, type Square } from 'chess.js';
+import { Board } from '../../chess/board';
+import { getEngine } from '../../chess/engine.worker';
+import { uciToMove } from '../../chess/puzzles';
+import { engineSettings, pickMove, PLAYER_COLOR_CSS, TRIBES, type Tribe } from '../../progression/rivals';
+import { BATTLE_RULES, type BattleKind, type Helps } from '../../progression/economy';
+import { store } from '../../state/store';
+import { helpsText, t } from '../../i18n';
+import { button, confirmDialog, h, modal, toast } from '../../ui/dialogs';
+import { sfx } from '../../ui/sounds';
+import { fireworks, haptic } from '../../render/fx';
+import { wait } from '../../render/tween';
+import { pop, push } from '../router';
+
+export type BattleOutcome = 'win' | 'lose' | 'draw' | 'abort';
+
+const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
+
+export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, onDone: (o: BattleOutcome) => void) {
+  const tribe: Tribe = TRIBES[tribeId];
+  const rules = BATTLE_RULES[kind];
+  const final = kind === 'final';
+  const chess = new Chess();
+  // Capitales: alterna colores; escaramuzas: al azar
+  const playerColor: 'w' | 'b' = final ? (store.s.battlesWon.length % 2 === 0 ? 'w' : 'b') : Math.random() < 0.5 ? 'w' : 'b';
+  const bossColor = playerColor === 'w' ? 'b' : 'w';
+  const helps = { ...helpsIn };
+  let thinking = false;
+  let over = false;
+  const base = rules.minutes * 60_000;
+  const clocks = { w: base, b: base };
+  clocks[playerColor] += helps.time * 60_000;
+  const incMs = rules.incSec * 1000;
+  let tickStart = performance.now();
+  let timer: ReturnType<typeof setInterval> | null = null;
+
+  const title = t(final ? 'battle.vs' : 'battle.vsSkirmish', { tribe: t(tribe.key) });
+  const sub = t('battle.boss', { icon: '', elo: tribe.elo + rules.eloOffset, style: t(`style.${tribe.style}`) });
+  const status = h('div', { class: 'status' }, t('battle.loadingEngine'));
+  const clockMe = h('div', { class: 'clock me' });
+  const clockBoss = h('div', { class: 'clock boss' });
+  const boardWrap = h('div', { class: 'board-wrap' });
+  const helpRow = h('div', { class: 'actions helps' });
+  const el = h(
+    'div',
+    { class: `battle-scene ${kind}`, style: `--tribe:${tribe.colorCss}` },
+    h(
+      'div',
+      { class: 'scene-head' },
+      h('div', { class: 'boss-avatar' }, tribe.bossIcon),
+      h('div', { class: 'titles' }, h('h2', {}, title), h('p', {}, `${sub} · ⏱ ${rules.minutes}+${rules.incSec}`)),
+    ),
+    h('div', { class: 'play-area' }, h('div', { class: 'board-col' }, clockBoss, boardWrap, clockMe), h('div', { class: 'side' }, status, helpRow)),
+  );
+
+  const board = new Board(boardWrap, {
+    getChess: () => chess,
+    movable: () => (thinking || over ? null : playerColor),
+    onMove: (uci) => playerMove(uci),
+    onSound: (k) => sfx(k),
+  });
+  board.setTheme(tribe.board);
+  board.setAccents({ [playerColor]: PLAYER_COLOR_CSS, [bossColor]: tribe.colorCss });
+  board.setOrientation(playerColor);
+  board.setPosition(chess.fen(), null, false);
+
+  push({
+    el,
+    destroy: () => {
+      if (timer) clearInterval(timer);
+      board.destroy();
+    },
+  });
+  window.__ct = { ...(window.__ct ?? {}), battle: { chess, playerColor, kind } };
+
+  const fmt = (ms: number) => {
+    const s = Math.max(0, Math.ceil(ms / 1000));
+    return `${Math.floor(s / 60)}:${String(s % 60).padStart(2, '0')}`;
+  };
+  const renderClocks = () => {
+    const now = performance.now();
+    const turn = chess.turn();
+    const live = { ...clocks };
+    if (!over && timer) live[turn] -= now - tickStart;
+    clockMe.textContent = `🙂 ${t('tribe.player')} · ${fmt(live[playerColor])}`;
+    clockBoss.textContent = `${tribe.bossIcon} ${t(tribe.key)} · ${fmt(live[bossColor])}`;
+    clockMe.classList.toggle('active', turn === playerColor && !over);
+    clockBoss.classList.toggle('active', turn !== playerColor && !over);
+    clockMe.classList.toggle('low', live[playerColor] < 30_000);
+    if (!over && live[turn] <= 0) {
+      clocks[turn] = 0;
+      end(turn === playerColor ? 'lose' : 'win', t('battle.timeout'));
+    }
+  };
+  const switchClock = () => {
+    const now = performance.now();
+    const moved = chess.turn() === 'w' ? 'b' : 'w'; // ya se ha hecho la jugada
+    clocks[moved] -= now - tickStart;
+    clocks[moved] += incMs;
+    tickStart = now;
+  };
+
+  const renderHelps = () => {
+    helpRow.innerHTML = '';
+    if (rules.maxHints > 0) helpRow.append(button(`💡 ${t('battle.hint', { n: helps.hint })}`, () => useHint(), 'btn', helps.hint <= 0));
+    helpRow.append(
+      button(`👁 ${t('battle.threats', { n: helps.threats })}`, () => useThreats(), 'btn', helps.threats <= 0),
+      button(`🏳 ${t('battle.resign')}`, async () => {
+        if (await confirmDialog(t('battle.resignConfirm'))) end('lose');
+      }, 'btn ghost'),
+    );
+  };
+
+  // Intro
+  const intro = h(
+    'div',
+    { class: 'battle-intro' },
+    h('div', { class: 'boss-big' }, tribe.bossIcon),
+    h('h2', {}, title),
+    h('p', {}, sub),
+    h('p', {}, t(final ? 'battle.intro' : 'battle.introSkirmish')),
+    h('p', { class: 'muted' }, helpsText(helps)),
+    helps.time ? h('p', { class: 'muted' }, t('battle.timeBonus', { n: helps.time })) : null,
+    h('p', { class: 'muted' }, t('battle.color', { color: t(playerColor === 'w' ? 'puzzle.white' : 'puzzle.black') })),
+  );
+  let closeIntro = () => {};
+  intro.append(button(t('battle.start'), () => (closeIntro(), begin()), 'btn primary big start-battle'));
+  closeIntro = modal(intro, { dismissable: false });
+
+  async function begin() {
+    renderHelps();
+    tickStart = performance.now();
+    timer = setInterval(renderClocks, 250);
+    el.dataset.ready = '1';
+    if (chess.turn() !== playerColor) await engineMove();
+    else status.textContent = t('battle.yourTurn');
+  }
+
+  async function playerMove(uci: string) {
+    if (over || thinking) return;
+    try {
+      const m = chess.move(uciToMove(uci));
+      switchClock();
+      board.setPosition(chess.fen(), [m.from, m.to]);
+      board.setThreats([]);
+      board.setArrows([]);
+    } catch {
+      return;
+    }
+    if (checkEnd()) return;
+    await engineMove();
+  }
+
+  async function engineMove() {
+    thinking = true;
+    status.textContent = t('battle.thinking');
+    const set = engineSettings(tribe, rules.eloOffset);
+    const fen = chess.fen();
+    let uci = '';
+    try {
+      const [cands] = await Promise.all([getEngine().search(fen, { movetimeMs: set.movetimeMs, multiPv: set.multiPv, elo: set.elo }), wait(300)]);
+      uci = pickMove(
+        cands,
+        tribe,
+        Math.random,
+        () => {
+          const ms = chess.moves({ verbose: true });
+          const m = ms[Math.floor(Math.random() * ms.length)];
+          return m.from + m.to + (m.promotion ?? '');
+        },
+        rules.eloOffset,
+      );
+    } catch {
+      toast(t('battle.engineError'));
+    }
+    if (over) return;
+    if (!uci) {
+      const ms = chess.moves({ verbose: true });
+      uci = ms[0].from + ms[0].to + (ms[0].promotion ?? '');
+    }
+    const m = chess.move(uciToMove(uci));
+    switchClock();
+    board.setPosition(chess.fen(), [m.from, m.to]);
+    thinking = false;
+    if (checkEnd()) return;
+    status.textContent = chess.inCheck() ? `⚠️ ¡Jaque! ${t('battle.yourTurn')}` : t('battle.yourTurn');
+  }
+
+  function checkEnd(): boolean {
+    if (!chess.isGameOver()) return false;
+    if (chess.isCheckmate()) end(chess.turn() === playerColor ? 'lose' : 'win');
+    else end('draw');
+    return true;
+  }
+
+  async function useHint() {
+    if (over || thinking || helps.hint <= 0 || chess.turn() !== playerColor) return;
+    helps.hint--;
+    renderHelps();
+    status.textContent = '…';
+    try {
+      const [best] = await getEngine().search(chess.fen(), { movetimeMs: 900 });
+      if (best) board.setArrows([{ from: best.uci.slice(0, 2), to: best.uci.slice(2, 4) }]);
+    } catch {
+      toast(t('battle.engineError'));
+    }
+    status.textContent = t('battle.yourTurn');
+  }
+
+  function useThreats() {
+    if (over || helps.threats <= 0) return;
+    helps.threats--;
+    const threatened: string[] = [];
+    for (const row of chess.board())
+      for (const p of row) {
+        if (!p || p.color !== playerColor) continue;
+        const att = chess.attackers(p.square as Square, bossColor);
+        if (!att.length) continue;
+        const def = chess.attackers(p.square as Square, playerColor).length;
+        const minAtt = Math.min(...att.map((sq) => VALUE[chess.get(sq)!.type]));
+        if (!def || minAtt < VALUE[p.type]) threatened.push(p.square);
+      }
+    board.setThreats(threatened);
+    status.textContent = threatened.length ? '👁 ¡Cuidado con las casillas rojas!' : '👁 Ninguna pieza en peligro';
+    renderHelps();
+  }
+
+  async function end(o: BattleOutcome, reason?: string) {
+    if (over) return;
+    over = true;
+    if (timer) clearInterval(timer);
+    renderClocks();
+    await wait(600);
+    const msg = o === 'win' ? (final ? t('battle.won', { tribe: t(tribe.key) }) : t('battle.wonSkirmish')) : o === 'lose' ? t('battle.lost') : t('battle.draw');
+    if (o === 'win') {
+      sfx('win');
+      haptic([50, 50, 120]);
+      fireworks(final ? 3000 : 1500);
+    } else sfx('lose');
+    const box = h('div', { class: 'battle-end' }, h('div', { class: 'boss-big' }, o === 'win' ? '🏆' : o === 'draw' ? '🤝' : tribe.bossIcon), reason ? h('p', { class: 'muted' }, reason) : null, h('h2', {}, msg));
+    let close = () => {};
+    box.append(button(t('puzzle.continue'), () => (close(), pop(), onDone(o)), 'btn primary big continue-btn'));
+    close = modal(box, { dismissable: false });
+    el.dataset.finished = o;
+  }
+}

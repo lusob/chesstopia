@@ -1,0 +1,42 @@
+import { defineConfig } from 'vite';
+import { VitePWA } from 'vite-plugin-pwa';
+
+export default defineConfig({
+  base: '/chesstopia/',
+  build: { target: 'es2022', chunkSizeWarningLimit: 1200 },
+  plugins: [
+    VitePWA({
+      registerType: 'autoUpdate',
+      includeAssets: ['icon.svg'],
+      manifest: {
+        name: 'ChessTopia',
+        short_name: 'ChessTopia',
+        description: 'Conquista el mundo resolviendo puzzles de ajedrez',
+        lang: 'es',
+        theme_color: '#2b6cb0',
+        background_color: '#1a365d',
+        display: 'standalone',
+        orientation: 'any',
+        start_url: '/chesstopia/',
+        scope: '/chesstopia/',
+        icons: [
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+        ],
+      },
+      workbox: {
+        globPatterns: ['**/*.{js,css,html,svg,png,json,wasm}'],
+        maximumFileSizeToCacheInBytes: 12 * 1024 * 1024,
+        runtimeCaching: [
+          {
+            urlPattern: /^https:\/\/fonts\.(googleapis|gstatic)\.com\/.*/i,
+            handler: 'CacheFirst',
+            options: { cacheName: 'fonts', expiration: { maxEntries: 20, maxAgeSeconds: 60 * 60 * 24 * 365 }, cacheableResponse: { statuses: [0, 200] } },
+          },
+        ],
+      },
+    }),
+  ],
+  test: { environment: 'node', include: ['tests/**/*.test.ts'] },
+} as never);

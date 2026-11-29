@@ -1,0 +1,401 @@
+// Escena del mapa isométrico (PixiJS v8): terreno, ciudades, unidades, niebla y cámara táctil.
+import { Application, Container, Graphics, Text } from 'pixi.js';
+import type { GameState } from '../state/store';
+import { fromScreen, toScreen, diamond, TILE_H, TILE_W } from './iso';
+import { drawCity, drawCloud, drawDecoration, drawForest, drawMountain, drawRuin, drawTile, drawTower, drawWaves, unitSprite, unitTexture } from './sprites';
+import { TRIBES, PLAYER_COLOR, PLAYER_COLOR_CSS } from '../progression/rivals';
+import { MAX_CITY_LEVEL, UNITS } from '../progression/economy';
+import { techById } from '../progression/techTree';
+import { cityName } from '../world/names';
+import { villageStatus } from '../world/world';
+import { animate, ease, lerp } from './tween';
+import { t } from '../i18n';
+
+export class MapView {
+  app!: Application;
+  private world = new Container();
+  private terrainLayer = new Container();
+  private waveLayer = new Container();
+  private territory = new Graphics();
+  private markLayer = new Container();
+  private labelLayer = new Container();
+  private objLayer = new Container();
+  private clouds = new Map<number, Graphics>();
+  private waves: Graphics[] = [];
+  private selection = new Graphics();
+  private targets = new Graphics();
+  private zoom = 1;
+  private pointers = new Map<number, { x: number; y: number }>();
+  private dragStart: { x: number; y: number; wx: number; wy: number; moved: boolean } | null = null;
+  private pinch: { d: number; zoom: number } | null = null;
+  private size = 0;
+  onTileTap: (x: number, y: number) => void = () => {};
+
+  static async create(parent: HTMLElement): Promise<MapView> {
+    const v = new MapView();
+    v.app = new Application();
+    await v.app.init({
+      resizeTo: parent,
+      background: '#1f78b4',
+      antialias: true,
+      resolution: Math.min(2, window.devicePixelRatio || 1),
+      autoDensity: true,
+      preference: 'webgl',
+    });
+    parent.append(v.app.canvas);
+    v.app.canvas.classList.add('map-canvas');
+    v.world.addChild(v.terrainLayer, v.waveLayer, v.territory, v.markLayer, v.objLayer, v.labelLayer);
+    v.markLayer.addChild(v.targets, v.selection);
+    v.objLayer.sortableChildren = true;
+    v.app.stage.addChild(v.world);
+    v.bindInput();
+    let time = 0;
+    v.app.ticker.add((tk) => {
+      time += tk.deltaMS / 1000;
+      v.waves.forEach((w, i) => (w.alpha = 0.35 + 0.35 * Math.sin(time * 1.6 + i * 1.3)));
+      v.selection.alpha = 0.65 + 0.35 * Math.sin(time * 5);
+      for (const c of v.objLayer.children) if (c.label === 'unit') c.pivot.y = Math.abs(Math.sin(time * 2.2 + c.x * 0.01)) * 3;
+    });
+    return v;
+  }
+
+  /** Pausa el render mientras otra escena tapa el mapa (ahorra batería y CPU). */
+  setPaused(p: boolean) {
+    if (p) this.app.stop();
+    else this.app.start();
+  }
+
+  /** Construye el terreno (estático) y la niebla. */
+  build(s: GameState) {
+    this.size = s.world.size;
+    this.terrainLayer.removeChildren().forEach((c) => c.destroy());
+    this.objLayer.removeChildren().forEach((c) => c.destroy());
+    this.waveLayer.removeChildren().forEach((c) => c.destroy());
+    this.clouds.clear();
+    this.waves = [];
+    const N = s.world.size;
+    const revealed = new Set(s.revealed);
+    for (let d = 0; d < N * 2; d++)
+      for (let x = 0; x < N; x++) {
+        const y = d - x;
+        if (y < 0 || y >= N) continue;
+        const i = y * N + x;
+        const t = s.world.terrain[i];
+        const p = toScreen(x, y);
+        const variant = ((x * 7 + y * 13) % 5) / 5;
+        const isLand = (qx: number, qy: number) => qx >= 0 && qy >= 0 && qx < N && qy < N && s.world.terrain[qy * N + qx] !== 'water';
+        let shallow = false;
+        if (t === 'water') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isLand(x + dx, y + dy)) shallow = true;
+        this.terrainLayer.addChild(drawTile(t, p.x, p.y, variant, shallow));
+        // Detalles (deterministas) en casillas libres
+        const h = (x * 73856093) ^ (y * 19349663) ^ s.world.seed;
+        const free = !s.world.cities.some((c) => c.x === x && c.y === y) && !s.world.sites.some((c) => c.x === x && c.y === y);
+        if (free && ((t === 'grass' && (h & 7) < 3) || (t === 'water' && !shallow && (h & 15) === 0))) {
+          const d = new Graphics();
+          drawDecoration(d, t === 'water' ? 3 : (h >>> 4) % 3, p.x, p.y);
+          this.terrainLayer.addChild(d);
+        }
+        if (t === 'water' && (x * 3 + y * 5) % 4 === 0) {
+          const w = drawWaves(p.x, p.y);
+          this.waves.push(w);
+          this.waveLayer.addChild(w);
+        }
+        if (!revealed.has(i)) {
+          const c = drawCloud(p.x, p.y, i);
+          c.label = 'cloud';
+          c.zIndex = p.y + 5;
+          this.clouds.set(i, c);
+          this.objLayer.addChild(c);
+        }
+      }
+    // El terreno es estático: se cachea como textura (mucho más ligero en tablets)
+    this.terrainLayer.cacheAsTexture(false);
+    this.terrainLayer.cacheAsTexture({ resolution: 1 });
+    this.refresh(s);
+  }
+
+  /** Redibuja ciudades/unidades/rasgos y disipa la niebla nueva. */
+  async refresh(s: GameState) {
+    const revealed = new Set(s.revealed);
+    for (const [i, c] of this.clouds)
+      if (revealed.has(i)) {
+        this.clouds.delete(i);
+        const delay = Math.random() * 250;
+        setTimeout(
+          () =>
+            animate(700, (t) => {
+              c.alpha = 1 - t;
+              c.scale.set(1 + t * 0.4);
+              c.y = -t * 30;
+              c.zIndex = 1e6;
+            }).then(() => c.destroy()),
+          delay,
+        );
+      }
+
+    for (const c of [...this.objLayer.children]) if (c.label !== 'cloud') c.destroy();
+    const N = s.world.size;
+    for (let i = 0; i < N * N; i++) {
+      const x = i % N;
+      const y = Math.floor(i / N);
+      const t = s.world.terrain[i];
+      const p = toScreen(x, y);
+      if (!revealed.has(i)) continue;
+      const hasThing = s.world.cities.some((c) => c.x === x && c.y === y) || s.world.sites.some((c) => c.x === x && c.y === y);
+      if (hasThing) continue;
+      let g: Graphics | null = null;
+      if (t === 'forest') g = drawForest(p.x, p.y);
+      else if (t === 'mountain') g = drawMountain(p.x, p.y);
+      if (g) {
+        g.zIndex = p.y;
+        this.objLayer.addChild(g);
+      }
+    }
+    const vis = (x: number, y: number) => revealed.has(y * N + x);
+    for (const c of s.world.cities) {
+      if (!vis(c.x, c.y)) continue;
+      const p = toScreen(c.x, c.y);
+      const color = c.owner === 'player' ? PLAYER_COLOR : c.owner === null ? 0x999999 : TRIBES[c.owner].color;
+      const g = drawCity(p.x, p.y, c.level, color, c.capital, c.owner === null);
+      g.zIndex = p.y + 1;
+      this.objLayer.addChild(g);
+    }
+    for (const site of s.world.sites) {
+      if ((site.used && site.kind === 'ruin') || !vis(site.x, site.y)) continue;
+      const p = toScreen(site.x, site.y);
+      const g = site.kind === 'ruin' ? drawRuin(p.x, p.y) : drawTower(p.x, p.y);
+      if (site.used) g.alpha = 0.55;
+      g.zIndex = p.y;
+      this.objLayer.addChild(g);
+    }
+    for (const u of s.units) {
+      const tex = await unitTexture(UNITS[u.type].piece, PLAYER_COLOR_CSS);
+      const unit = new Container();
+      const base = new Graphics().ellipse(0, -2, 20, 9).fill({ color: PLAYER_COLOR, alpha: 0.9 }).ellipse(0, -2, 20, 9).stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
+      const sp = unitSprite(tex);
+      if (u.moved) sp.tint = 0xb8c2cc;
+      unit.addChild(base, sp);
+      const p = toScreen(u.x, u.y);
+      unit.position.set(p.x, p.y + 4);
+      unit.zIndex = p.y + 2;
+      unit.label = 'unit';
+      this.objLayer.addChild(unit);
+    }
+    this.drawTerritory(s, revealed);
+    this.drawLabels(s, revealed);
+  }
+
+  /** Territorio de cada ciudad (radio 1) con borde del color de su tribu, como en Polytopia. */
+  private drawTerritory(s: GameState, revealed: Set<number>) {
+    const N = s.world.size;
+    const owner = new Map<number, number>(); // casilla → color
+    const sorted = [...s.world.cities].sort((a, b) => Number(b.capital) - Number(a.capital));
+    for (const c of sorted) {
+      if (c.owner === null) continue;
+      const color = c.owner === 'player' ? PLAYER_COLOR : TRIBES[c.owner].color;
+      for (let dy = -1; dy <= 1; dy++)
+        for (let dx = -1; dx <= 1; dx++) {
+          const x = c.x + dx;
+          const y = c.y + dy;
+          if (x < 0 || y < 0 || x >= N || y >= N) continue;
+          const i = y * N + x;
+          if (!owner.has(i)) owner.set(i, color);
+        }
+    }
+    const g = this.territory;
+    g.clear();
+    const hw = TILE_W / 2;
+    const hh = TILE_H / 2;
+    for (const [i, color] of owner) {
+      if (!revealed.has(i)) continue;
+      const x = i % N;
+      const y = Math.floor(i / N);
+      const p = toScreen(x, y);
+      const dy = s.world.terrain[i] === 'water' ? 6 : 0;
+      g.poly(diamond(p.x, p.y + dy)).fill({ color, alpha: 0.2 });
+      const same = (qx: number, qy: number) => owner.get(qy * N + qx) === color && qx >= 0 && qy >= 0 && qx < N && qy < N;
+      const T = [p.x, p.y + dy - hh];
+      const R = [p.x + hw, p.y + dy];
+      const B = [p.x, p.y + dy + hh];
+      const L = [p.x - hw, p.y + dy];
+      const edges: [number[], number[], boolean][] = [
+        [T, R, same(x, y - 1)],
+        [R, B, same(x + 1, y)],
+        [B, L, same(x, y + 1)],
+        [L, T, same(x - 1, y)],
+      ];
+      for (const [a, b, inside] of edges) if (!inside) g.moveTo(a[0], a[1]).lineTo(b[0], b[1]).stroke({ width: 4, color, alpha: 0.95, cap: 'round' });
+    }
+  }
+
+  /** Nombre y barra de nivel de cada ciudad; los pueblos libres muestran su tema. */
+  private drawLabels(s: GameState, revealed: Set<number>) {
+    this.labelLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    const N = s.world.size;
+    for (const c of s.world.cities) {
+      if (!revealed.has(c.y * N + c.x)) continue;
+      const p = toScreen(c.x, c.y);
+      const box = new Container();
+      let label: string;
+      if (c.owner === null) {
+        const tech = techById(c.theme);
+        const st = villageStatus(s, c);
+        label = `${st === 'locked' ? '🔒' : tech.icon} ${t(`theme.${c.theme}`)}`;
+      } else label = `${c.capital ? '👑 ' : ''}${cityName(s.world.seed, c.id)}`;
+      const txt = new Text({ text: label, style: { fontFamily: 'Baloo 2, Trebuchet MS, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xffffff } });
+      txt.anchor.set(0.5, 0);
+      txt.resolution = 2;
+      const w = txt.width + 16;
+      const hasPips = c.owner !== null;
+      const hgt = hasPips ? 32 : 22;
+      const color = c.owner === 'player' ? PLAYER_COLOR : c.owner === null ? 0x3a4a5c : TRIBES[c.owner].color;
+      const bg = new Graphics().roundRect(-w / 2, -1, w, hgt, 9).fill({ color: 0x15202e, alpha: 0.72 });
+      box.addChild(bg, txt);
+      if (hasPips) {
+        const pw = 9;
+        const total = MAX_CITY_LEVEL * (pw + 3) - 3;
+        const pips = new Graphics();
+        for (let i = 0; i < MAX_CITY_LEVEL; i++) pips.roundRect(-total / 2 + i * (pw + 3), 22, pw, 5, 2).fill({ color: i < c.level ? color : 0xffffff, alpha: i < c.level ? 1 : 0.25 });
+        box.addChild(pips);
+      }
+      box.position.set(p.x, p.y + 16);
+      this.labelLayer.addChild(box);
+    }
+  }
+
+  select(tile: { x: number; y: number } | null) {
+    this.selection.clear();
+    if (!tile) return;
+    const p = toScreen(tile.x, tile.y);
+    this.selection.poly(diamond(p.x, p.y)).stroke({ width: 4, color: 0xffe066 });
+    // Rebote al seleccionar
+    const obj = this.objLayer.children.find((c) => c.label === 'unit' && c.x === p.x && c.y === p.y + 4);
+    if (obj) animate(350, (t) => obj.scale.set(1 + 0.25 * Math.sin(t * Math.PI)), ease.outCubic);
+  }
+
+  showTargets(list: { x: number; y: number }[]) {
+    this.targets.clear();
+    for (const t of list) {
+      const p = toScreen(t.x, t.y);
+      this.targets.poly(diamond(p.x, p.y, TILE_W * 0.7, TILE_H * 0.7)).fill({ color: 0xffffff, alpha: 0.45 });
+    }
+  }
+
+  /** Centra la cámara en una casilla. */
+  focus(x: number, y: number, zoom = this.zoom, ms = 600): Promise<void> {
+    const p = toScreen(x, y);
+    const sx = this.world.x;
+    const sy = this.world.y;
+    const sz = this.zoom;
+    const W = this.app.screen.width;
+    const H = this.app.screen.height;
+    return animate(
+      ms,
+      (t) => {
+        const z = lerp(sz, zoom, t);
+        this.setZoom(z);
+        this.world.x = lerp(sx, W / 2 - p.x * zoom, t);
+        this.world.y = lerp(sy, H / 2 - p.y * zoom, t);
+      },
+      ease.inOutCubic,
+    );
+  }
+
+  centerOn(x: number, y: number) {
+    const p = toScreen(x, y);
+    this.world.x = this.app.screen.width / 2 - p.x * this.zoom;
+    this.world.y = this.app.screen.height / 2 - p.y * this.zoom;
+  }
+
+  getZoom() {
+    return this.zoom;
+  }
+
+  /** Posición de una casilla en coordenadas de la ventana (para efectos DOM). */
+  screenPos(x: number, y: number): { x: number; y: number } {
+    const p = toScreen(x, y);
+    const r = this.app.canvas.getBoundingClientRect();
+    return { x: r.left + this.world.x + p.x * this.zoom, y: r.top + this.world.y + (p.y - 20) * this.zoom };
+  }
+
+  private setZoom(z: number) {
+    this.zoom = Math.max(0.35, Math.min(2.2, z));
+    this.world.scale.set(this.zoom);
+  }
+
+  private zoomAt(z: number, cx: number, cy: number) {
+    const wx = (cx - this.world.x) / this.zoom;
+    const wy = (cy - this.world.y) / this.zoom;
+    this.setZoom(z);
+    this.world.x = cx - wx * this.zoom;
+    this.world.y = cy - wy * this.zoom;
+  }
+
+  private bindInput() {
+    const cv = this.app.canvas;
+    cv.style.touchAction = 'none';
+    const local = (e: PointerEvent) => {
+      const r = cv.getBoundingClientRect();
+      return { x: e.clientX - r.left, y: e.clientY - r.top };
+    };
+    cv.addEventListener('pointerdown', (e) => {
+      cv.setPointerCapture(e.pointerId);
+      this.pointers.set(e.pointerId, local(e));
+      if (this.pointers.size === 1) {
+        const p = local(e);
+        this.dragStart = { x: p.x, y: p.y, wx: this.world.x, wy: this.world.y, moved: false };
+      } else if (this.pointers.size === 2) {
+        const [a, b] = [...this.pointers.values()];
+        this.pinch = { d: Math.hypot(a.x - b.x, a.y - b.y), zoom: this.zoom };
+        if (this.dragStart) this.dragStart.moved = true;
+      }
+    });
+    cv.addEventListener('pointermove', (e) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.set(e.pointerId, local(e));
+      if (this.pinch && this.pointers.size >= 2) {
+        const [a, b] = [...this.pointers.values()];
+        const d = Math.hypot(a.x - b.x, a.y - b.y);
+        this.zoomAt((this.pinch.zoom * d) / this.pinch.d, (a.x + b.x) / 2, (a.y + b.y) / 2);
+        return;
+      }
+      if (this.dragStart) {
+        const p = local(e);
+        const dx = p.x - this.dragStart.x;
+        const dy = p.y - this.dragStart.y;
+        if (Math.hypot(dx, dy) > 8) this.dragStart.moved = true;
+        if (this.dragStart.moved) {
+          this.world.x = this.dragStart.wx + dx;
+          this.world.y = this.dragStart.wy + dy;
+        }
+      }
+    });
+    const up = (e: PointerEvent) => {
+      if (!this.pointers.has(e.pointerId)) return;
+      this.pointers.delete(e.pointerId);
+      if (this.pointers.size < 2) this.pinch = null;
+      if (this.pointers.size === 0 && this.dragStart) {
+        if (!this.dragStart.moved) {
+          const p = local(e);
+          const wx = (p.x - this.world.x) / this.zoom;
+          const wy = (p.y - this.world.y) / this.zoom;
+          // Las casillas de tierra están dibujadas encima del plano: ajustamos un poco
+          const t = fromScreen(wx, wy);
+          if (t.x >= 0 && t.y >= 0 && t.x < this.size && t.y < this.size) this.onTileTap(t.x, t.y);
+        }
+        this.dragStart = null;
+      }
+    };
+    cv.addEventListener('pointerup', up);
+    cv.addEventListener('pointercancel', up);
+    cv.addEventListener(
+      'wheel',
+      (e) => {
+        e.preventDefault();
+        const r = cv.getBoundingClientRect();
+        this.zoomAt(this.zoom * (e.deltaY < 0 ? 1.12 : 1 / 1.12), e.clientX - r.left, e.clientY - r.top);
+      },
+      { passive: false },
+    );
+  }
+}

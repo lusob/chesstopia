@@ -1,0 +1,239 @@
+// Escena de puzzle: el rival juega, el niño busca la mejor jugada. Errores = reintento con pista.
+import { Board } from '../../chess/board';
+import { pickPuzzle, PuzzleSession, uciToMove, type Puzzle } from '../../chess/puzzles';
+import { updateRating } from '../../chess/rating';
+import type { ThemeId } from '../../progression/techTree';
+import { store } from '../../state/store';
+import { t } from '../../i18n';
+import { button, h } from '../../ui/dialogs';
+import { sfx } from '../../ui/sounds';
+import { haptic, confetti } from '../../render/fx';
+import { wait } from '../../render/tween';
+import { pop, push } from '../router';
+import { PLAYER_COLOR_CSS } from '../../progression/rivals';
+
+export interface PuzzleResult {
+  solved: boolean;
+  clean: boolean;
+  gaveUp: boolean;
+  ratingBefore: number;
+  ratingAfter: number;
+  puzzle: Puzzle;
+}
+
+export interface PuzzleOpts {
+  theme: ThemeId;
+  target: number;
+  title: string;
+  subtitle?: string;
+  /** Texto de recompensa a mostrar al resolver (lo calcula quien abre el puzzle). */
+  reward?: (r: PuzzleResult) => string;
+  onDone: (r: PuzzleResult) => void;
+  /** Si es true no afecta al rating (lecciones). */
+  practice?: boolean;
+}
+
+declare global {
+  interface Window {
+    __ct?: Record<string, unknown>;
+  }
+}
+
+export function openPuzzle(o: PuzzleOpts) {
+  const status = h('div', { class: 'status' }, t('puzzle.loading'));
+  const boardWrap = h('div', { class: 'board-wrap' });
+  const info = h('div', { class: 'puzzle-info' });
+  const actions = h('div', { class: 'actions' });
+  const el = h(
+    'div',
+    { class: 'puzzle-scene' },
+    h('div', { class: 'scene-head' }, button('✕', () => giveUp(true), 'btn icon ghost close-btn'), h('div', { class: 'titles' }, h('h2', {}, o.title), o.subtitle ? h('p', {}, o.subtitle) : null), info),
+    h('div', { class: 'play-area' }, boardWrap, h('div', { class: 'side' }, status, actions)),
+  );
+  let session: PuzzleSession | null = null;
+  let board: Board | null = null;
+  let locked = true;
+  let finished = false;
+  let hintLevel = 0;
+
+  push({ el, destroy: () => board?.destroy() });
+
+  const setStatus = (msg: string, cls = '') => {
+    status.textContent = msg;
+    status.className = `status ${cls}`;
+  };
+
+  const hintBtn = button(`💡 ${t('puzzle.hint')}`, () => hint(), 'btn hint-btn');
+  const giveUpBtn = button(`🏳 ${t('puzzle.giveUp')}`, () => giveUp(false), 'btn ghost');
+
+  const exclude = store.s.seen;
+  pickPuzzle(o.theme, o.target, exclude)
+    .then((p) => start(p))
+    .catch(() => {
+      setStatus('⚠️ No se pudo cargar el puzzle. ¿Sin conexión?', 'bad');
+      actions.append(button(t('hud.back'), () => pop()));
+    });
+
+  async function start(p: Puzzle) {
+    session = new PuzzleSession(p);
+    window.__ct = { ...(window.__ct ?? {}), puzzle: session };
+    const s = session;
+    board = new Board(boardWrap, {
+      getChess: () => s.chess,
+      movable: () => (locked ? null : s.playerColor),
+      onMove: (uci) => onMove(uci),
+      onSound: (k) => sfx(k),
+    });
+    board.setTheme(store.s.boardTheme);
+    board.setAccents({ [s.playerColor]: PLAYER_COLOR_CSS, [s.playerColor === 'w' ? 'b' : 'w']: '#e53e3e' });
+    board.setOrientation(s.playerColor);
+    board.setPosition(p.fen, null, false);
+    info.textContent = t('puzzle.rating', { r: p.rating });
+    setStatus(t('puzzle.yourMove', { color: t(s.playerColor === 'w' ? 'puzzle.white' : 'puzzle.black') }));
+    actions.append(hintBtn, giveUpBtn);
+    await wait(700);
+    const m = s.start();
+    board.setPosition(s.chess.fen(), [m.from, m.to]);
+    locked = false;
+    el.dataset.ready = '1';
+    setStatus(t('puzzle.findBest'));
+  }
+
+  async function onMove(uci: string) {
+    if (!session || !board || locked) return;
+    const s = session;
+    const res = s.tryMove(uci);
+    if (res.kind === 'wrong') {
+      // Enseñamos la jugada y la deshacemos
+      locked = true;
+      const before = s.chess.fen();
+      try {
+        s.chess.move(uciToMove(uci));
+        board.setPosition(s.chess.fen(), [uci.slice(0, 2), uci.slice(2, 4)]);
+        s.chess.undo();
+      } catch {
+        /* nada */
+      }
+      sfx('wrong');
+      haptic([30, 40, 30]);
+      setStatus(t('puzzle.wrong'), 'bad');
+      await wait(450);
+      board.setPosition(before, null);
+      board.shake();
+      hintBtn.classList.add('pulse');
+      locked = false;
+      return;
+    }
+    const last = s.chess.history({ verbose: true }).at(-1)!;
+    board.setPosition(s.chess.fen(), [last.from, last.to]);
+    board.flash(last.to);
+    if (res.kind === 'solved') return finish(true);
+    sfx('good');
+    setStatus(t('puzzle.good'), 'good');
+    board.setHint([]);
+    board.setArrows([]);
+    hintLevel = 0;
+    locked = true;
+    await wait(500);
+    const r = s.applyReply();
+    board.setPosition(s.chess.fen(), [r.from, r.to]);
+    locked = false;
+    setStatus(t('puzzle.findBest'));
+  }
+
+  function hint() {
+    if (!session || !board || locked) return;
+    const exp = session.expected;
+    session.hints++;
+    hintLevel++;
+    if (hintLevel === 1) board.setHint([exp.slice(0, 2)]);
+    else board.setArrows([{ from: exp.slice(0, 2), to: exp.slice(2, 4) }]);
+  }
+
+  async function giveUp(close: boolean) {
+    if (finished) return;
+    if (!session || !board || locked) {
+      if (close) {
+        finished = true;
+        pop();
+      }
+      return;
+    }
+    if (close) {
+      // Cerrar sin terminar no penaliza si aún no se ha jugado nada
+      finished = true;
+      pop();
+      return;
+    }
+    locked = true;
+    const s = session;
+    while (!s.done) {
+      const exp = s.expected;
+      board.setArrows([{ from: exp.slice(0, 2), to: exp.slice(2, 4), color: '#e53e3e' }]);
+      await wait(600);
+      s.chess.move(uciToMove(exp));
+      s.step++;
+      board.setArrows([]);
+      board.setPosition(s.chess.fen(), [exp.slice(0, 2), exp.slice(2, 4)]);
+      await wait(500);
+    }
+    finish(false);
+  }
+
+  function finish(solved: boolean) {
+    if (finished || !session) return;
+    finished = true;
+    locked = true;
+    const s = session;
+    const p = s.puzzle;
+    const before = store.s.rating.r;
+    const score = solved ? s.score() : 0;
+    store.update((st) => {
+      if (!o.practice) {
+        st.rating = updateRating(st.rating, p.rating, score);
+        st.ratingHistory.push(st.rating.r);
+        if (st.ratingHistory.length > 300) st.ratingHistory.shift();
+      }
+      const ts = (st.stats[p.theme] ??= { solved: 0, failed: 0, hinted: 0 });
+      if (solved) ts.solved++;
+      else ts.failed++;
+      if (s.hints > 0) ts.hinted++;
+      st.seen.push(p.id);
+      if (st.seen.length > 3000) st.seen.splice(0, 500);
+    });
+    const result: PuzzleResult = {
+      solved,
+      clean: solved && s.mistakes === 0 && s.hints === 0,
+      gaveUp: !solved,
+      ratingBefore: before,
+      ratingAfter: store.s.rating.r,
+      puzzle: p,
+    };
+    actions.innerHTML = '';
+    if (solved) {
+      sfx('solved');
+      haptic(40);
+      const r = board!.el.getBoundingClientRect();
+      confetti(r.left + r.width / 2, r.top + r.height / 2);
+      setStatus(`🎉 ${t('puzzle.solved')}`, 'good');
+    } else {
+      sfx('lose');
+      setStatus(t('puzzle.failed'), 'bad');
+    }
+    const delta = result.ratingAfter - result.ratingBefore;
+    actions.append(
+      h(
+        'div',
+        { class: 'result' },
+        o.reward && solved ? h('div', { class: 'reward' }, o.reward(result)) : null,
+        o.practice ? null : h('div', { class: `delta ${delta >= 0 ? 'up' : 'down'}` }, `${t('puzzle.ratingChange', { from: result.ratingBefore, to: result.ratingAfter })} (${delta >= 0 ? '+' : ''}${delta})`),
+        s.mistakes ? h('div', { class: 'muted' }, t('puzzle.mistakes', { n: s.mistakes })) : null,
+      ),
+      button(t('puzzle.continue'), () => {
+        pop();
+        o.onDone(result);
+      }, 'btn primary big continue-btn'),
+    );
+    el.dataset.finished = solved ? 'solved' : 'failed';
+  }
+}

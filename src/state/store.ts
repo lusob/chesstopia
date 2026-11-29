@@ -1,0 +1,108 @@
+// Estado global del juego + suscripción simple.
+import { INITIAL_RATING, type Rating } from '../chess/rating';
+import { STARTING_TECHS, type ThemeId } from '../progression/techTree';
+import { STARTING_STARS, type UnitType } from '../progression/economy';
+import type { WorldData } from '../world/mapgen';
+
+export interface Unit {
+  id: number;
+  type: UnitType;
+  x: number;
+  y: number;
+  moved: boolean;
+}
+
+export interface ThemeStats {
+  solved: number;
+  failed: number;
+  hinted: number;
+}
+
+export interface GameState {
+  version: 1;
+  createdAt: number;
+  turn: number;
+  stars: number;
+  gems: number;
+  rating: Rating;
+  ratingHistory: number[];
+  techs: ThemeId[];
+  world: WorldData;
+  revealed: number[]; // índices de casilla visibles (sin niebla)
+  units: Unit[];
+  nextUnitId: number;
+  stats: Partial<Record<ThemeId, ThemeStats>>;
+  seen: string[]; // puzzles ya servidos (recientes)
+  daily: { last: string; streak: number; best: number };
+  achievements: string[];
+  lessonsSeen: ThemeId[];
+  tutorialStep: number;
+  battlesWon: number[];
+  campaignWon: boolean;
+  boardTheme: string;
+  ownedBoardThemes: string[];
+  sound: boolean;
+}
+
+export function newGameState(world: WorldData): GameState {
+  return {
+    version: 1,
+    createdAt: Date.now(),
+    turn: 1,
+    stars: STARTING_STARS,
+    gems: 0,
+    rating: { ...INITIAL_RATING },
+    ratingHistory: [INITIAL_RATING.r],
+    techs: [...STARTING_TECHS],
+    world,
+    revealed: [],
+    units: [],
+    nextUnitId: 1,
+    stats: {},
+    seen: [],
+    daily: { last: '', streak: 0, best: 0 },
+    achievements: [],
+    lessonsSeen: [],
+    tutorialStep: 0,
+    battlesWon: [],
+    campaignWon: false,
+    boardTheme: 'meadow',
+    ownedBoardThemes: ['meadow'],
+    sound: true,
+  };
+}
+
+type Listener = (s: GameState) => void;
+
+class Store {
+  state: GameState | null = null;
+  private listeners = new Set<Listener>();
+  private saver: ((s: GameState) => void) | null = null;
+
+  setSaver(fn: (s: GameState) => void) {
+    this.saver = fn;
+  }
+  get s(): GameState {
+    if (!this.state) throw new Error('No hay partida cargada');
+    return this.state;
+  }
+  set(state: GameState) {
+    this.state = state;
+    this.emit();
+  }
+  update(fn: (s: GameState) => void) {
+    fn(this.s);
+    this.emit();
+  }
+  subscribe(fn: Listener): () => void {
+    this.listeners.add(fn);
+    return () => this.listeners.delete(fn);
+  }
+  emit() {
+    if (!this.state) return;
+    this.saver?.(this.state);
+    for (const l of this.listeners) l(this.state);
+  }
+}
+
+export const store = new Store();

@@ -1,0 +1,433 @@
+// Controlador del juego en el mapa: toques en casillas, acciones, turnos, desafío diario y tutorial.
+import { MapView } from '../render/mapScene';
+import { store, type Unit } from '../state/store';
+import * as W from '../world/world';
+import { dist, mulberry32, type City, type Site } from '../world/mapgen';
+import { battleHelps, BATTLE_RULES, BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type UnitType } from '../progression/economy';
+import { PLAYER_COLOR_CSS, TRIBES } from '../progression/rivals';
+import { pieceDataUrl } from '../assets/pieces';
+import { techById, type ThemeId } from '../progression/techTree';
+import { dayKey, hashString } from '../chess/puzzles';
+import { helpsText, t } from '../i18n';
+import { button, h, sheet, toast } from '../ui/dialogs';
+import { sfx } from '../ui/sounds';
+import { fireworks, flyStars, haptic } from '../render/fx';
+import { wait } from '../render/tween';
+import { openPuzzle, type PuzzleResult } from './scenes/puzzle';
+import { openBattle } from './scenes/battle';
+import { depth, onDepthChange } from './router';
+
+export class Game {
+  view!: MapView;
+  private selectedUnit: number | null = null;
+  private tutorialEl: HTMLElement | null = null;
+
+  async init(mapRoot: HTMLElement) {
+    this.view = await MapView.create(mapRoot);
+    this.view.onTileTap = (x, y) => this.tap(x, y);
+    onDepthChange((d) => this.view.setPaused(d > 0));
+    window.__ct = { ...(window.__ct ?? {}), game: this, store };
+  }
+
+  /** Carga la partida actual en el mapa. */
+  load() {
+    const s = store.s;
+    this.view.build(s);
+    const cap = W.playerCapital(s);
+    this.view.centerOn(cap.x, cap.y);
+    this.selectedUnit = null;
+    this.view.select(null);
+    this.view.showTargets([]);
+    sheet(null);
+    this.showTutorial();
+  }
+
+  refresh() {
+    void this.view.refresh(store.s);
+  }
+
+  private afterChange(fresh?: number[]) {
+    const got = W.checkAchievements(store.s);
+    store.emit();
+    this.refresh();
+    if (fresh?.length) sfx('fog');
+    for (const a of got) toast(t('ach.unlocked', { name: t(`ach.${a}`) }), 3000);
+  }
+
+  // ---------- Toques ----------
+  tap(x: number, y: number) {
+    if (depth() > 0) return;
+    const s = store.s;
+    // Mover unidad seleccionada
+    if (this.selectedUnit !== null) {
+      const u = s.units.find((v) => v.id === this.selectedUnit);
+      if (u && W.moveTargets(s, u).some((p) => p.x === x && p.y === y)) {
+        let fresh: number[] | null = null;
+        store.update((st) => (fresh = W.moveUnit(st, u.id, x, y)));
+        haptic(10);
+        sfx('move');
+        this.selectedUnit = null;
+        this.view.showTargets([]);
+        this.view.select({ x, y });
+        this.afterChange(fresh ?? []);
+        this.info(x, y, false);
+        return;
+      }
+    }
+    this.selectedUnit = null;
+    this.view.showTargets([]);
+    if (!W.isRevealed(s, x, y)) {
+      this.view.select(null);
+      sheet(null);
+      return;
+    }
+    sfx('click');
+    this.view.select({ x, y });
+    this.info(x, y, true);
+  }
+
+  private info(x: number, y: number, selectUnit: boolean) {
+    const s = store.s;
+    const unit = W.unitAt(s, x, y);
+    const city = W.cityAt(s, x, y);
+    const site = W.siteAt(s, x, y);
+    const parts: HTMLElement[] = [];
+    if (unit) parts.push(this.unitPanel(unit, selectUnit));
+    if (city) parts.push(this.cityPanel(city));
+    else if (site) parts.push(this.sitePanel(site));
+    if (!parts.length) parts.push(h('div', { class: 'panel' }, h('h3', {}, t(`tile.${W.terrainAt(s, x, y)}`))));
+    sheet(h('div', { class: 'sheet-inner' }, ...parts, button('✕', () => (sheet(null), this.view.select(null), this.view.showTargets([])), 'btn icon ghost sheet-close')));
+  }
+
+  private unitPanel(u: Unit, select: boolean): HTMLElement {
+    const s = store.s;
+    if (select && !u.moved) {
+      this.selectedUnit = u.id;
+      this.view.showTargets(W.moveTargets(s, u));
+    }
+    return h(
+      'div',
+      { class: 'panel' },
+      h('h3', {}, `${this.unitIcon(u.type)} ${t(`unit.${u.type}`)}`),
+      h('p', { class: 'muted' }, u.moved ? t('unit.moved') : t('act.moveHint')),
+      h('p', { class: 'muted small' }, t(`unit.${u.type}.desc`)),
+    );
+  }
+
+  private unitIcon(type: UnitType) {
+    return { pawn: '♟', knight: '♞', bishop: '♝', rook: '♜', queen: '♛' }[type];
+  }
+
+  private cityPanel(c: City): HTMLElement {
+    const s = store.s;
+    const p = h('div', { class: 'panel' });
+    if (c.owner === 'player') {
+      const bld = Object.entries(BUILDINGS)
+        .filter(([lvl]) => c.level >= Number(lvl))
+        .map(([, b]) => t(`building.${b}`))
+        .join(' · ');
+      p.append(
+        h('h3', {}, c.capital && c.tribe === null ? `🏰 ${t('tile.capital', { level: c.level })}` : `🏘 ${c.capital ? t('tile.rivalCapital', { tribe: t(TRIBES[c.tribe!].key) }) : t('tile.villageOf', { theme: t(`theme.${c.theme}`) })} · ${t('tile.city', { level: c.level })}`),
+        h('div', { class: 'pips', style: `--pip:${PLAYER_COLOR_CSS}` }, ...Array.from({ length: MAX_CITY_LEVEL }, (_, i) => h('i', { class: i < c.level ? 'on' : '' }))),
+        h('p', { class: 'muted' }, `+${cityIncome(c.level, c.capital)} ★/turno${bld ? ' · ' + bld : ''}`),
+      );
+      const up = W.canUpgrade(s, c);
+      p.append(
+        button(
+          up === 'ok' ? `⬆ ${t('act.upgrade', { level: c.level + 1 })}` : up === 'max' ? t('why.max') : t('why.done'),
+          () => this.upgrade(c),
+          'btn primary upgrade-btn',
+          up !== 'ok',
+        ),
+      );
+      const train = h('div', { class: 'train-row' });
+      for (const type of Object.keys(UNITS) as UnitType[]) {
+        const why = W.canTrain(s, c, type);
+        const b = button('', () => this.train(c, type), 'btn train-btn', !!why);
+        b.append(h('img', { src: pieceDataUrl(UNITS[type].piece, 'w', PLAYER_COLOR_CSS), alt: '' }), `${UNITS[type].cost}★`);
+        b.title = `${t(`unit.${type}`)} — ${t(`unit.${type}.desc`)}${why ? ` (${t(`why.${why}`, { n: maxUnits(W.playerCities(s).length) })})` : ''}`;
+        b.dataset.unit = type;
+        train.append(b);
+      }
+      p.append(h('p', { class: 'muted small' }, `${t('act.train')} (${s.units.length}/${maxUnits(W.playerCities(s).length)})`), train);
+    } else if (c.owner === null) {
+      const st = W.villageStatus(s, c);
+      p.append(
+        h('h3', {}, `${techById(c.theme).icon} ${t('tile.village', { theme: t(`theme.${c.theme}`) })}`),
+        h('p', { class: 'muted' }, st === 'locked' ? t('why.locked', { theme: t(`theme.${c.theme}`) }) : st === 'far' ? t('why.far') : `+${cityIncome(1, false)} ★/turno`),
+        button(`⚔ ${t('act.conquer')}`, () => this.conquer(c), 'btn primary conquer-btn', st !== 'ok'),
+      );
+    } else {
+      const tribe = TRIBES[c.owner];
+      const kind: BattleKind = c.capital ? 'final' : 'skirmish';
+      const att = W.attackers(s, c);
+      const helps = battleHelps(att, kind);
+      p.append(
+        h('h3', {}, c.capital ? `${tribe.bossIcon} ${t('tile.rivalCapital', { tribe: t(tribe.key) })}` : `🏘 ${t('tile.rivalVillage', { tribe: t(tribe.key) })}`),
+        h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset, style: t(`style.${tribe.style}`) })),
+        h('p', { class: 'muted small' }, att.length ? helpsText(helps) : t('why.noAttackers')),
+        button(`⚔ ${t(c.capital ? 'act.battle' : 'act.skirmish')}`, () => this.battle(c), `btn primary ${c.capital ? 'battle-btn' : 'skirmish-btn'}`, !att.length),
+      );
+    }
+    return p;
+  }
+
+  private sitePanel(site: Site): HTMLElement {
+    const s = store.s;
+    const st = W.siteStatus(s, site);
+    return h(
+      'div',
+      { class: 'panel' },
+      h('h3', {}, site.kind === 'ruin' ? `🏛 ${t('tile.ruin')}` : `🗼 ${t('tile.tower')}`),
+      h('p', { class: 'muted' }, st === 'used' ? t('tile.used') : st === 'far' ? t('why.siteFar') : ''),
+      button(`🔎 ${t('act.explore')}`, () => this.explore(site), 'btn primary explore-btn', st !== 'ok'),
+    );
+  }
+
+  // ---------- Acciones ----------
+  private async zoomTo(x: number, y: number) {
+    sheet(null);
+    await this.view.focus(x, y, Math.max(1.6, this.view.getZoom()), 450);
+  }
+
+  private async backFromPuzzle(x: number, y: number) {
+    await this.view.focus(x, y, 1, 450);
+  }
+
+  private reward(at: { x: number; y: number }, stars: number) {
+    if (stars <= 0) return;
+    store.update((s) => (s.stars += stars));
+    flyStars(this.view.screenPos(at.x, at.y), stars);
+    setTimeout(() => sfx('star'), 700);
+  }
+
+  private puzzleTarget(kind: Parameters<typeof difficultyOffset>[0], level = 1) {
+    return store.s.rating.r + difficultyOffset(kind, level);
+  }
+
+  async conquer(c: City) {
+    await this.zoomTo(c.x, c.y);
+    openPuzzle({
+      theme: c.theme,
+      target: this.puzzleTarget('village'),
+      title: t('tile.village', { theme: t(`theme.${c.theme}`) }),
+      subtitle: t('act.conquer'),
+      reward: (r) => (r.solved ? t('puzzle.reward', { stars: puzzleReward(r.clean) }) + ' · ' + t('puzzle.captured', { name: t('tile.village', { theme: t(`theme.${c.theme}`) }) }) : ''),
+      onDone: async (r) => {
+        await this.backFromPuzzle(c.x, c.y);
+        if (!r.solved) return;
+        let fresh: number[] = [];
+        store.update((s) => (fresh = W.captureVillage(s, c.id)));
+        this.afterChange(fresh);
+        sfx('levelup');
+        this.reward(c, puzzleReward(r.clean));
+        this.tutorialAdvance(1);
+      },
+    });
+  }
+
+  async upgrade(c: City) {
+    const s = store.s;
+    if (W.canUpgrade(s, c) !== 'ok') return;
+    const theme = W.upgradeTheme(s, c);
+    await this.zoomTo(c.x, c.y);
+    openPuzzle({
+      theme,
+      target: this.puzzleTarget('upgrade', c.level),
+      title: t('act.upgrade', { level: c.level + 1 }),
+      subtitle: t(`theme.${theme}`),
+      reward: (r) => `${t('puzzle.reward', { stars: puzzleReward(r.clean, c.level) })} · ${t('puzzle.upgraded', { level: c.level + 1 })}`,
+      onDone: async (r) => {
+        await this.backFromPuzzle(c.x, c.y);
+        if (!r.solved) {
+          // Un intento por turno: el fallo también cuenta para no repetir sin parar
+          store.update((st) => (st.world.cities.find((x) => x.id === c.id)!.upgradedTurn = st.turn));
+          return;
+        }
+        let fresh: number[] = [];
+        store.update((st) => (fresh = W.upgradeCity(st, c.id)));
+        this.afterChange(fresh);
+        sfx('levelup');
+        if (c.level + 1 >= 3) fireworks(1800);
+        this.reward(c, puzzleReward(r.clean, c.level));
+      },
+    });
+  }
+
+  train(c: City, type: UnitType) {
+    let u: Unit | null = null;
+    store.update((s) => (u = W.trainUnit(s, c.id, type)));
+    if (!u) return;
+    sfx('levelup');
+    haptic(20);
+    this.afterChange();
+    this.info(c.x, c.y, false);
+    this.tutorialAdvance(2);
+  }
+
+  async explore(site: Site) {
+    const s = store.s;
+    if (W.siteStatus(s, site) !== 'ok') return;
+    const theme = s.techs[Math.floor(Math.random() * s.techs.length)];
+    await this.zoomTo(site.x, site.y);
+    const isTower = site.kind === 'tower';
+    openPuzzle({
+      theme,
+      target: this.puzzleTarget(isTower ? 'tower' : 'ruin'),
+      title: isTower ? t('tile.tower') : t('tile.ruin'),
+      subtitle: t(`theme.${theme}`),
+      onDone: async (r) => {
+        await this.backFromPuzzle(site.x, site.y);
+        if (!r.solved) return;
+        let fresh: number[] = [];
+        let msg = '';
+        let stars = 0;
+        store.update((st) => {
+          const sv = st.world.sites.find((x) => x.id === site.id)!;
+          sv.used = true;
+          if (isTower) {
+            st.gems += 2;
+            fresh = W.revealAround(st, site.x, site.y, 4);
+            msg = t('tower.reward');
+          } else {
+            const roll = mulberry32(st.turn * 31 + site.id)();
+            if (roll < 0.5) {
+              stars = 5 + Math.floor(roll * 10);
+              msg = t('ruin.stars', { n: stars });
+            } else if (roll < 0.8) {
+              st.gems += 1;
+              msg = t('ruin.gem');
+            } else {
+              fresh = W.revealAround(st, site.x, site.y, 5);
+              msg = t('ruin.map');
+            }
+          }
+        });
+        this.afterChange(fresh);
+        this.reward(site, stars);
+        toast(msg, 3000);
+        sfx('solved');
+      },
+    });
+  }
+
+  async battle(c: City) {
+    const s = store.s;
+    if (c.owner === null || c.owner === 'player') return;
+    const tribeId = c.owner;
+    const kind: BattleKind = c.capital ? 'final' : 'skirmish';
+    const att = W.attackers(s, c);
+    if (!att.length) return;
+    await this.zoomTo(c.x, c.y);
+    openBattle(tribeId, kind, battleHelps(att, kind), async (o) => {
+      await this.backFromPuzzle(c.x, c.y);
+      if (o !== 'win') return;
+      let fresh: number[] = [];
+      store.update((st) => {
+        if (kind === 'final') W.conquerTribe(st, tribeId);
+        else fresh = W.conquerRivalVillage(st, c.id);
+      });
+      this.afterChange(kind === 'final' ? [1] : fresh);
+      this.reward(c, kind === 'final' ? 10 : 4);
+      if (store.s.campaignWon) {
+        fireworks(4000);
+        toast(t('campaign.won'), 6000);
+      }
+    });
+  }
+
+  async endTurn() {
+    sheet(null);
+    this.selectedUnit = null;
+    this.view.showTargets([]);
+    let inc = 0;
+    store.update((s) => (inc = W.endTurn(s)));
+    this.refresh();
+    for (const c of W.playerCities(store.s)) {
+      flyStars(this.view.screenPos(c.x, c.y), Math.min(4, cityIncome(c.level, c.capital)));
+      await wait(60);
+    }
+    sfx('star');
+    toast(t('turn.income', { n: store.s.turn, stars: inc }));
+    this.tutorialAdvance(4);
+  }
+
+  // ---------- Desafío diario y modo infinito ----------
+  daily() {
+    const s = store.s;
+    const today = dayKey();
+    if (s.daily.last === today) {
+      toast(t('daily.done', { n: s.daily.streak }), 3000);
+      return;
+    }
+    const hsh = hashString(today);
+    const theme: ThemeId = s.techs[hsh % s.techs.length];
+    openPuzzle({
+      theme,
+      target: this.puzzleTarget('daily') + 50,
+      title: `🔥 ${t('daily.title')}`,
+      subtitle: `${t(`theme.${theme}`)} · ${t('daily.streak', { n: s.daily.streak })}`,
+      reward: () => '+5 ★ +1 💎',
+      onDone: (r) => {
+        if (!r.solved) return;
+        const y = new Date();
+        y.setDate(y.getDate() - 1);
+        store.update((st) => {
+          st.daily.streak = st.daily.last === dayKey(y) ? st.daily.streak + 1 : 1;
+          st.daily.best = Math.max(st.daily.best, st.daily.streak);
+          st.daily.last = today;
+          st.stars += 5;
+          st.gems += 1;
+        });
+        const el = document.querySelector('.daily-btn')?.getBoundingClientRect();
+        if (el) flyStars({ x: el.left, y: el.top }, 5);
+        toast(t('daily.reward', { stars: 5, n: store.s.daily.streak }), 3000);
+        this.afterChange();
+      },
+    });
+  }
+
+  infinite() {
+    const next = () => {
+      const s = store.s;
+      const theme = s.techs[Math.floor(Math.random() * s.techs.length)];
+      openPuzzle({
+        theme,
+        target: s.rating.r,
+        title: `♾ ${t('infinite.title')}`,
+        subtitle: t(`theme.${theme}`),
+        reward: () => '+1 ★',
+        onDone: (r: PuzzleResult) => {
+          if (r.solved) store.update((st) => (st.stars += 1));
+          this.afterChange();
+          next();
+        },
+      });
+    };
+    next();
+  }
+
+  // ---------- Tutorial guiado ----------
+  showTutorial() {
+    this.tutorialEl?.remove();
+    const step = store.s.tutorialStep;
+    if (step > 4) return;
+    const el = h('div', { class: 'tutorial' }, h('p', {}, t(`tut.${step}`)), button(t('tut.next'), () => this.tutorialAdvance(step), 'btn small'));
+    document.getElementById('app')!.append(el);
+    this.tutorialEl = el;
+  }
+
+  tutorialAdvance(fromStep: number) {
+    if (store.s.tutorialStep > fromStep) return;
+    store.update((st) => (st.tutorialStep = fromStep + 1));
+    this.showTutorial();
+  }
+
+  /** Útil para tests e2e: casilla de un pueblo conquistable. */
+  firstConquerable(): City | undefined {
+    const s = store.s;
+    return s.world.cities.filter((c) => c.owner === null && W.villageStatus(s, c) === 'ok').sort((a, b) => dist(a, W.playerCapital(s)) - dist(b, W.playerCapital(s)))[0];
+  }
+}
+
+export const MAX_LEVEL = MAX_CITY_LEVEL;

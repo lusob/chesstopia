@@ -1,0 +1,109 @@
+// Reglas de la economía de ★: ingresos, costes y recompensas.
+import { techById, type ThemeId } from './techTree';
+
+export const STARTING_STARS = 5;
+export const MAX_CITY_LEVEL = 5;
+
+/** ★ por turno de una ciudad según su nivel (los edificios dan bonus). */
+export function cityIncome(level: number, capital: boolean): number {
+  const byLevel = [0, 1, 2, 4, 5, 7];
+  const l = Math.max(1, Math.min(MAX_CITY_LEVEL, level));
+  return byLevel[l] + (capital ? 2 : 0);
+}
+
+/** Edificio que aparece al alcanzar un nivel. */
+export const BUILDINGS: Record<number, string> = {
+  3: 'market',
+  4: 'academy',
+  5: 'monument',
+};
+
+export interface IncomeCity {
+  level: number;
+  capital?: boolean;
+}
+export function turnIncome(cities: readonly IncomeCity[]): number {
+  return cities.reduce((s, c) => s + cityIncome(c.level, !!c.capital), 0);
+}
+
+/** Coste de una tecnología: crece con el nivel y con el tamaño del imperio (como en Polytopia). */
+export function techCost(id: ThemeId, ownedCities: number): number {
+  const tier = techById(id).tier;
+  if (tier === 0) return 0;
+  return tier * 3 + Math.max(0, ownedCities - 1);
+}
+
+/** Desplazamiento de dificultad (ELO) para un puzzle según lo que se está jugando. */
+export function difficultyOffset(kind: 'village' | 'upgrade' | 'ruin' | 'tower' | 'daily' | 'lesson' | 'free', level = 1): number {
+  switch (kind) {
+    case 'village':
+      return -50;
+    case 'upgrade':
+      return level * 75; // subir al nivel `level`+1
+    case 'ruin':
+      return 50;
+    case 'tower':
+      return 150;
+    case 'lesson':
+      return -400;
+    default:
+      return 0;
+  }
+}
+
+/** ★ inmediatas por resolver un puzzle. Fallar no castiga: con ayuda se gana menos. */
+export function puzzleReward(clean: boolean, level = 1): number {
+  return clean ? 2 + level : 1;
+}
+
+export type UnitType = 'pawn' | 'knight' | 'bishop' | 'rook' | 'queen';
+
+export interface Helps {
+  hint: number; // el motor enseña la mejor jugada (solo escaramuzas)
+  threats: number; // marca tus piezas en peligro (enseña sin resolver)
+  time: number; // minutos extra de reloj
+}
+
+export interface UnitDef {
+  type: UnitType;
+  cost: number;
+  move: number;
+  reveal: number;
+  helps: Helps;
+  piece: 'p' | 'n' | 'b' | 'r' | 'q';
+}
+
+export const UNITS: Record<UnitType, UnitDef> = {
+  pawn: { type: 'pawn', cost: 2, move: 1, reveal: 2, helps: { hint: 0, threats: 0, time: 0 }, piece: 'p' },
+  knight: { type: 'knight', cost: 4, move: 3, reveal: 1, helps: { hint: 1, threats: 0, time: 0 }, piece: 'n' },
+  bishop: { type: 'bishop', cost: 5, move: 2, reveal: 1, helps: { hint: 0, threats: 1, time: 0 }, piece: 'b' },
+  rook: { type: 'rook', cost: 6, move: 1, reveal: 1, helps: { hint: 0, threats: 0, time: 1 }, piece: 'r' },
+  queen: { type: 'queen', cost: 10, move: 3, reveal: 2, helps: { hint: 0, threats: 1, time: 1 }, piece: 'q' },
+};
+
+export const maxUnits = (ownedCities: number) => 2 + ownedCities;
+
+/**
+ * Dos tipos de partida:
+ * - escaramuza (pueblos rivales): rápida, el jefe juega algo más flojo y se permite como mucho 1 pista;
+ * - batalla final (capital): más larga, a fuerza completa del jefe y sin pistas que digan la jugada.
+ */
+export type BattleKind = 'skirmish' | 'final';
+export const BATTLE_RULES: Record<BattleKind, { minutes: number; incSec: number; maxHints: number; maxThreats: number; maxTime: number; eloOffset: number }> = {
+  skirmish: { minutes: 5, incSec: 3, maxHints: 1, maxThreats: 1, maxTime: 2, eloOffset: -150 },
+  final: { minutes: 10, incSec: 5, maxHints: 0, maxThreats: 2, maxTime: 3, eloOffset: 0 },
+};
+
+/** Ayudas para una batalla: las aportan las unidades que rodean la ciudad, con un tope según el tipo. */
+export function battleHelps(units: readonly { type: UnitType }[], kind: BattleKind = 'final'): Helps {
+  const r = BATTLE_RULES[kind];
+  const sum = units.reduce(
+    (h, u) => ({
+      hint: h.hint + UNITS[u.type].helps.hint,
+      threats: h.threats + UNITS[u.type].helps.threats,
+      time: h.time + UNITS[u.type].helps.time,
+    }),
+    { hint: 0, threats: 0, time: 0 },
+  );
+  return { hint: Math.min(sum.hint, r.maxHints), threats: Math.min(sum.threats, r.maxThreats), time: Math.min(sum.time, r.maxTime) };
+}
