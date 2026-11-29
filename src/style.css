@@ -244,7 +244,7 @@ body.has-scene #hud {
 .sheet {
   position: absolute;
   left: 50%;
-  bottom: 108px;
+  bottom: calc(132px + env(safe-area-inset-bottom));
   transform: translateX(-50%);
   width: min(560px, calc(100% - 20px));
   background: rgba(18, 30, 47, 0.94);
@@ -1331,4 +1331,12 @@ body.has-scene .tutorial {
   .cover-hero .art {
     margin-top: -6px;
   }
+}
+
+.sheet .move-hint {
+  color: #fff;
+  font-weight: 800;
+  background: #35a3e433;
+  border-radius: 10px;
+  padding: 4px 10px;
 }

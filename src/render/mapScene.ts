@@ -42,8 +42,8 @@ export class MapView {
     });
     parent.append(v.app.canvas);
     v.app.canvas.classList.add('map-canvas');
-    v.world.addChild(v.terrainLayer, v.waveLayer, v.territory, v.markLayer, v.objLayer, v.labelLayer);
-    v.markLayer.addChild(v.targets, v.selection);
+    v.world.addChild(v.terrainLayer, v.waveLayer, v.territory, v.markLayer, v.objLayer, v.targets, v.labelLayer);
+    v.markLayer.addChild(v.selection);
     v.objLayer.sortableChildren = true;
     v.app.stage.addChild(v.world);
     v.bindInput();
@@ -52,6 +52,7 @@ export class MapView {
       time += tk.deltaMS / 1000;
       v.waves.forEach((w, i) => (w.alpha = 0.35 + 0.35 * Math.sin(time * 1.6 + i * 1.3)));
       v.selection.alpha = 0.65 + 0.35 * Math.sin(time * 5);
+      v.targets.alpha = 0.8 + 0.2 * Math.sin(time * 4);
       for (const c of v.objLayer.children) if (c.label === 'unit') c.pivot.y = Math.abs(Math.sin(time * 2.2 + c.x * 0.01)) * 3;
     });
     return v;
@@ -177,6 +178,7 @@ export class MapView {
       unit.position.set(p.x, p.y + 4);
       unit.zIndex = p.y + 2;
       unit.label = 'unit';
+      (unit as Container & { tile?: { x: number; y: number } }).tile = { x: u.x, y: u.y };
       this.objLayer.addChild(unit);
     }
     this.drawTerritory(s, revealed);
@@ -249,7 +251,10 @@ export class MapView {
       this.labelCache.set(c.id, { key, box });
       if (c.owner === null) {
         // Pueblo libre: sin nombre, solo una insignia con el icono del reto (como en Polytopia)
-        const icon = new Text({ text: locked ? '🔒' : techById(c.theme).icon, style: { fontFamily: 'Baloo 2, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xffffff } });
+        const icon = new Text({
+          text: locked ? '🔒' : techById(c.theme).icon,
+          style: { fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, Segoe UI Symbol, DejaVu Sans, sans-serif', fontSize: 16, fontWeight: '800', fill: 0x1a202c },
+        });
         icon.anchor.set(0.5);
         icon.resolution = 2;
         const disc = new Graphics()
@@ -260,6 +265,7 @@ export class MapView {
         icon.position.set(0, 0);
         box.addChild(disc, icon);
         box.position.set(p.x, p.y - 44);
+        box.label = `tile:${c.x},${c.y}`;
         this.labelLayer.addChild(box);
         continue;
       }
@@ -278,6 +284,7 @@ export class MapView {
       for (let i = 0; i < MAX_CITY_LEVEL; i++) pips.roundRect(-total / 2 + i * (pw + 3), 22, pw, 5, 2).fill({ color: i < c.level ? color : 0xffffff, alpha: i < c.level ? 1 : 0.25 });
       box.addChild(pips);
       box.position.set(p.x, p.y + 16);
+      box.label = `tile:${c.x},${c.y}`;
       this.labelLayer.addChild(box);
     }
     for (const [id, v] of this.labelCache)
@@ -297,11 +304,32 @@ export class MapView {
     if (obj) animate(350, (t) => obj.scale.set(1 + 0.25 * Math.sin(t * Math.PI)), ease.outCubic);
   }
 
+  /** Lo que sobresale de su casilla (insignias, nombres, unidades) también se puede tocar. */
+  private pickAt(wx: number, wy: number): { x: number; y: number } | null {
+    const inside = (c: Container, pad = 6) => {
+      const b = c.getLocalBounds();
+      const x0 = c.x + b.x * c.scale.x - pad;
+      const y0 = c.y + b.y * c.scale.y - pad;
+      return wx >= x0 && wx <= x0 + b.width * c.scale.x + pad * 2 && wy >= y0 && wy <= y0 + b.height * c.scale.y + pad * 2;
+    };
+    for (const c of [...this.labelLayer.children].reverse())
+      if (c.label?.startsWith('tile:') && inside(c as Container)) {
+        const [x, y] = c.label.slice(5).split(',').map(Number);
+        return { x, y };
+      }
+    const units = this.objLayer.children.filter((c) => c.label === 'unit').sort((a, b) => b.zIndex - a.zIndex);
+    for (const u of units) if (inside(u as Container, 0)) return (u as Container & { tile: { x: number; y: number } }).tile;
+    return null;
+  }
+
   showTargets(list: { x: number; y: number }[]) {
     this.targets.clear();
+    // Puntos blancos sobre las casillas alcanzables (como en Polytopia), por encima de árboles y montañas
     for (const t of list) {
       const p = toScreen(t.x, t.y);
-      this.targets.poly(diamond(p.x, p.y, TILE_W * 0.7, TILE_H * 0.7)).fill({ color: 0xffffff, alpha: 0.45 });
+      this.targets.poly(diamond(p.x, p.y, TILE_W * 0.9, TILE_H * 0.9)).stroke({ width: 2, color: 0xffffff, alpha: 0.5 });
+      this.targets.ellipse(p.x, p.y + 3, 12, 6).fill({ color: 0x000000, alpha: 0.18 });
+      this.targets.circle(p.x, p.y, 10).fill({ color: 0xffffff, alpha: 0.95 }).circle(p.x, p.y, 10).stroke({ width: 2, color: 0x2b6cb0, alpha: 0.6 });
     }
   }
 
@@ -404,7 +432,7 @@ export class MapView {
           const wx = (p.x - this.world.x) / this.zoom;
           const wy = (p.y - this.world.y) / this.zoom;
           // Las casillas de tierra están dibujadas encima del plano: ajustamos un poco
-          const t = fromScreen(wx, wy);
+          const t = this.pickAt(wx, wy) ?? fromScreen(wx, wy);
           if (t.x >= 0 && t.y >= 0 && t.x < this.size && t.y < this.size) this.onTileTap(t.x, t.y);
         }
         this.dragStart = null;

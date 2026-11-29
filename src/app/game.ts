@@ -76,15 +76,21 @@ export class Game {
     }
     this.selectedUnit = null;
     this.view.showTargets([]);
+    if (!(this.lastTap?.x === x && this.lastTap?.y === y)) this.lastTapUnit = false;
     if (!W.isRevealed(s, x, y)) {
       this.view.select(null);
       sheet(null);
       return;
     }
     sfx('click');
+    // Como en Polytopia: 1er toque = unidad; 2º toque en la misma casilla = ciudad/lugar
+    const again = this.lastTap?.x === x && this.lastTap?.y === y && this.lastTapUnit;
     this.view.select({ x, y });
-    this.info(x, y, true);
+    this.info(x, y, !again);
   }
+
+  private lastTap: { x: number; y: number } | null = null;
+  private lastTapUnit = false;
 
   private info(x: number, y: number, selectUnit: boolean) {
     const s = store.s;
@@ -92,8 +98,14 @@ export class Game {
     const city = W.cityAt(s, x, y);
     const site = W.siteAt(s, x, y);
     const parts: HTMLElement[] = [];
-    if (unit) parts.push(this.unitPanel(unit, selectUnit));
-    if (city) parts.push(this.cityPanel(city));
+    const showUnit = !!unit && selectUnit;
+    this.lastTap = { x, y };
+    this.lastTapUnit = showUnit;
+    if (showUnit) {
+      parts.push(this.unitPanel(unit, true));
+      // Panel compacto para no tapar los puntos de movimiento
+      if (city || site) parts.push(button(`${city ? '🏘' : '🔎'} ${t('act.showTile')}`, () => this.info(x, y, false), 'btn small'));
+    } else if (city) parts.push(this.cityPanel(city));
     else if (site) parts.push(this.sitePanel(site));
     if (!parts.length) parts.push(h('div', { class: 'panel' }, h('h3', {}, t(`tile.${W.terrainAt(s, x, y)}`))));
     sheet(h('div', { class: 'sheet-inner' }, ...parts, button('✕', () => (sheet(null), this.view.select(null), this.view.showTargets([])), 'btn icon ghost sheet-close')));
@@ -101,15 +113,17 @@ export class Game {
 
   private unitPanel(u: Unit, select: boolean): HTMLElement {
     const s = store.s;
+    const targets = u.moved ? [] : W.moveTargets(s, u);
     if (select && !u.moved) {
       this.selectedUnit = u.id;
-      this.view.showTargets(W.moveTargets(s, u));
+      this.view.showTargets(targets);
     }
     return h(
       'div',
       { class: 'panel' },
       h('h3', {}, `${this.unitIcon(u.type)} ${t(`unit.${u.type}`)}`),
-      h('p', { class: 'muted' }, u.moved ? t('unit.moved') : t('act.moveHint')),
+      h('p', { class: u.moved ? 'muted' : 'move-hint' }, u.moved ? `⏳ ${t('unit.moved')}` : targets.length ? `👉 ${t('act.moveHint')}` : t('act.noMoves')),
+      h('p', { class: 'muted small' }, t('unit.range', { n: UNITS[u.type].move, r: UNITS[u.type].reveal })),
       h('p', { class: 'muted small' }, t(`unit.${u.type}.desc`)),
     );
   }

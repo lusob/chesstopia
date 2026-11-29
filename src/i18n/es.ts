@@ -87,7 +87,9 @@ export const es: Record<string, string> = {
   'act.train': 'Reclutar',
   'act.battle': 'Batalla final · 10 min',
   'act.skirmish': 'Escaramuza · 5 min',
-  'act.moveHint': 'Toca una casilla iluminada para mover',
+  'act.moveHint': 'Toca un punto blanco del mapa para moverla',
+  'act.showTile': 'Ver casilla (o toca otra vez)',
+  'act.noMoves': 'No hay casillas libres a su alcance',
 
   'why.locked': 'Necesitas la tecnología «{theme}»',
   'why.far': 'Acércate con una unidad o una ciudad',
@@ -110,7 +112,8 @@ export const es: Record<string, string> = {
   'unit.bishop.desc': '+1 «ver amenazas» en batalla',
   'unit.rook.desc': '+1 min de reloj en batalla',
   'unit.queen.desc': 'Rápida · amenazas y +1 min de reloj',
-  'unit.moved': 'Ya se movió este turno',
+  'unit.moved': 'Ya ha actuado este turno: podrá moverse cuando pulses «Fin de turno»',
+  'unit.range': 'Alcance: {n} casillas · ve {r} alrededor',
 
   'building.market': 'Mercado',
   'building.academy': 'Academia',
@@ -229,7 +232,7 @@ export const es: Record<string, string> = {
 
   'tut.0': '¡Bienvenido a ChessTopia! Esta es tu capital. Cada ciudad te da ★ cada turno.',
   'tut.1': 'Toca un pueblo cercano y resuelve su puzzle para conquistarlo.',
-  'tut.2': 'Con las ★ puedes reclutar unidades en tu capital para explorar el mapa.',
+  'tut.2': 'Con las ★ recluta unidades en tu capital. En el turno siguiente, toca la unidad y luego un punto blanco para moverla y explorar.',
   'tut.3': 'Abre «Tecnologías» para aprender nuevos temas de ajedrez y desbloquear más pueblos.',
   'tut.4': 'Pulsa «Fin de turno» para cobrar tus ★. ¡Conquista todas las capitales rivales!',
   'tut.next': 'Vale',
