@@ -15,6 +15,7 @@ export function migrate(s: GameState): GameState {
     c.name = null;
     if (c.owner !== null) nameCity(s, c, c.owner === 'player' ? 'player' : (c.owner as Lang));
   }
+  s.pending ??= null;
   return s;
 }
 

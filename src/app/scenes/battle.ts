@@ -6,7 +6,7 @@ import { Board } from '../../chess/board';
 import { getEngine } from '../../chess/engine.worker';
 import { uciToMove } from '../../chess/puzzles';
 import { engineSettings, pickMove, PLAYER_COLOR_CSS, TRIBES, type Tribe } from '../../progression/rivals';
-import { BATTLE_RULES, type BattleKind, type Helps } from '../../progression/economy';
+import { BATTLE_RULES, type BattleKind, type Helps, type UnitType } from '../../progression/economy';
 import { store } from '../../state/store';
 import { helpsText, t } from '../../i18n';
 import { button, confirmDialog, h, modal, toast } from '../../ui/dialogs';
@@ -19,7 +19,7 @@ export type BattleOutcome = 'win' | 'lose' | 'draw' | 'abort';
 
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
-export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, onDone: (o: BattleOutcome) => void) {
+export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, stake: UnitType, onStart: () => void, onDone: (o: BattleOutcome) => void) {
   const tribe: Tribe = TRIBES[tribeId];
   const rules = BATTLE_RULES[kind];
   const final = kind === 'final';
@@ -125,12 +125,14 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, on
     h('p', { class: 'muted' }, helpsText(helps)),
     helps.time ? h('p', { class: 'muted' }, t('battle.timeBonus', { n: helps.time })) : null,
     h('p', { class: 'muted' }, t('battle.color', { color: t(playerColor === 'w' ? 'puzzle.white' : 'puzzle.black') })),
+    h('p', { class: 'stakes' }, `⚠️ ${t('battle.stakes', { unit: t(`unit.${stake}`) })}`),
   );
   let closeIntro = () => {};
   intro.append(button(t('battle.start'), () => (closeIntro(), begin()), 'btn primary big start-battle'));
   closeIntro = modal(intro, { dismissable: false });
 
   async function begin() {
+    onStart(); // el ataque del turno queda gastado; abandonar = derrota
     renderHelps();
     tickStart = performance.now();
     timer = setInterval(renderClocks, 250);

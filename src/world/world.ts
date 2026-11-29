@@ -5,6 +5,7 @@ import { makeCityName, type Lang } from './names';
 import { canResearch, TECHS, type ThemeId } from '../progression/techTree';
 import { cityIncome, maxUnits, MAX_CITY_LEVEL, techCost, turnIncome, UNITS, type UnitType } from '../progression/economy';
 import { TRIBES } from '../progression/rivals';
+import { updateRating } from '../chess/rating';
 
 export const tileIdx = (s: GameState, x: number, y: number) => y * s.world.size + x;
 export const inBounds = (s: GameState, x: number, y: number) => x >= 0 && y >= 0 && x < s.world.size && y < s.world.size;
@@ -117,8 +118,9 @@ export function moveUnit(s: GameState, unitId: number, x: number, y: number): nu
 }
 
 /** ¿Puede el jugador intentar capturar este pueblo neutral? */
-export function villageStatus(s: GameState, c: City): 'ok' | 'locked' | 'far' {
+export function villageStatus(s: GameState, c: City): 'ok' | 'locked' | 'far' | 'rest' {
   if (!s.techs.includes(c.theme)) return 'locked';
+  if (c.attemptTurn === s.turn) return 'rest';
   const near = playerCities(s).some((p) => dist(p, c) <= 2) || s.units.some((u) => dist(u, c) <= 1);
   return near ? 'ok' : 'far';
 }
@@ -162,6 +164,49 @@ export function attackers(s: GameState, capital: City): Unit[] {
   return s.units.filter((u) => dist(u, capital) <= 1);
 }
 
+/** ¿Se puede atacar esta ciudad rival ahora? (unidades al lado y un ataque por turno) */
+export function attackStatus(s: GameState, c: City): 'ok' | 'noAttackers' | 'battleDone' {
+  if (!attackers(s, c).length) return 'noAttackers';
+  if (c.attemptTurn === s.turn) return 'battleDone';
+  return 'ok';
+}
+
+/** Empieza una batalla: gasta el ataque del turno y queda "pendiente" por si se abandona. */
+export function startBattle(s: GameState, cityId: number) {
+  const c = s.world.cities.find((x) => x.id === cityId)!;
+  c.attemptTurn = s.turn;
+  s.pending = { kind: 'battle', cityId };
+}
+
+/** Derrota: se pierde la unidad atacante más valiosa. Devuelve su tipo. */
+export function loseBattle(s: GameState, cityId: number): UnitType | null {
+  s.pending = null;
+  const c = s.world.cities.find((x) => x.id === cityId);
+  if (!c) return null;
+  const att = attackers(s, c).sort((a, b) => UNITS[b.type].cost - UNITS[a.type].cost);
+  const victim = att[0];
+  if (!victim) return null;
+  s.units = s.units.filter((u) => u.id !== victim.id);
+  return victim.type;
+}
+
+/** Penalización de lo que quedó a medias (recarga o cierre de la app). Devuelve un aviso. */
+export function resolvePending(s: GameState): { key: string; unit?: UnitType } | null {
+  const p = s.pending;
+  if (!p) return null;
+  s.pending = null;
+  if (p.kind === 'puzzle') {
+    s.rating = updateRating(s.rating, p.rating, 0);
+    s.ratingHistory.push(s.rating.r);
+    const ts = (s.stats[p.theme] ??= { solved: 0, failed: 0, hinted: 0 });
+    ts.failed++;
+    return { key: 'pending.puzzle' };
+  }
+  s.pending = p;
+  const unit = loseBattle(s, p.cityId);
+  return { key: 'pending.battle', unit: unit ?? undefined };
+}
+
 export function conquerTribe(s: GameState, tribeId: number): City[] {
   const taken = s.world.cities.filter((c) => c.owner === tribeId);
   for (const c of taken) {
@@ -185,8 +230,9 @@ export function rivalCapital(s: GameState, tribeId: number): City | undefined {
   return s.world.cities.find((c) => c.capital && c.tribe === tribeId);
 }
 
-export function siteStatus(s: GameState, site: Site): 'ok' | 'used' | 'far' {
+export function siteStatus(s: GameState, site: Site): 'ok' | 'used' | 'far' | 'rest' {
   if (site.used) return 'used';
+  if (site.attemptTurn === s.turn) return 'rest';
   const near = s.units.some((u) => dist(u, site) <= 1) || playerCities(s).some((c) => dist(c, site) <= 1);
   return near ? 'ok' : 'far';
 }

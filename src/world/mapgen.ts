@@ -18,6 +18,8 @@ export interface City {
   upgradedTurn: number;
   /** Los pueblos libres no tienen nombre hasta que alguien los conquista. */
   name: string | null;
+  /** Turno del último intento (conquista o ataque): uno por turno. */
+  attemptTurn?: number;
 }
 
 export interface Site {
@@ -26,6 +28,7 @@ export interface Site {
   y: number;
   kind: 'ruin' | 'tower';
   used: boolean;
+  attemptTurn?: number;
 }
 
 export interface WorldData {

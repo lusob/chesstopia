@@ -1340,3 +1340,11 @@ body.has-scene .tutorial {
   border-radius: 10px;
   padding: 4px 10px;
 }
+
+.stakes {
+  background: #fff5f5;
+  color: #c53030;
+  border-radius: 12px;
+  padding: 8px 12px;
+  font-weight: 700;
+}

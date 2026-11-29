@@ -3,7 +3,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { store, newGameState, type GameState } from './state/store';
 import { loadGame, saveGame } from './state/save';
 import { generateWorld } from './world/mapgen';
-import { initialReveal } from './world/world';
+import { initialReveal, resolvePending } from './world/world';
 import { Game } from './app/game';
 import { mountHud } from './ui/hud';
 import { openMenu } from './app/scenes/menu';
@@ -23,10 +23,13 @@ let started = false;
 
 function startWith(s: GameState) {
   popAll();
+  // Lo que se dejó a medias (recarga, cierre) cuenta como derrota
+  const penalty = resolvePending(s);
   store.set(s);
   setSoundEnabled(s.sound);
   game.load();
   started = true;
+  if (penalty) toast(t(penalty.key, { unit: penalty.unit ? t(`unit.${penalty.unit}`) : '' }), 5000);
 }
 
 function newGame(seed?: number) {

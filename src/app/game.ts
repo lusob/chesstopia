@@ -170,7 +170,7 @@ export class Game {
       p.append(
         h('h3', {}, `🛖 ${t('tile.village')}`),
         h('p', {}, `${techById(c.theme).icon} ${t('tile.challenge', { theme: t(`theme.${c.theme}`) })}`),
-        h('p', { class: 'muted' }, st === 'locked' ? t('why.locked', { theme: t(`theme.${c.theme}`) }) : st === 'far' ? t('why.far') : `+${cityIncome(1, false)} ★/turno`),
+        h('p', { class: 'muted' }, st === 'locked' ? t('why.locked', { theme: t(`theme.${c.theme}`) }) : st === 'far' ? t('why.far') : st === 'rest' ? `⏳ ${t('why.rest')}` : `+${cityIncome(1, false)} ★/turno`),
         button(`⚔ ${t('act.conquer')}`, () => this.conquer(c), 'btn primary conquer-btn', st !== 'ok'),
       );
     } else {
@@ -181,8 +181,8 @@ export class Game {
       p.append(
         h('h3', {}, c.capital ? `${tribe.bossIcon} ${t('tile.rivalCapital', { name: c.name ?? '', tribe: t(tribe.key) })}` : `🏘 ${t('tile.rivalCity', { name: c.name ?? '', tribe: t(tribe.key) })}`),
         h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset, style: t(`style.${tribe.style}`) })),
-        h('p', { class: 'muted small' }, att.length ? helpsText(helps) : t('why.noAttackers')),
-        button(`⚔ ${t(c.capital ? 'act.battle' : 'act.skirmish')}`, () => this.battle(c), `btn primary ${c.capital ? 'battle-btn' : 'skirmish-btn'}`, !att.length),
+        h('p', { class: 'muted small' }, W.attackStatus(s, c) === 'ok' ? helpsText(helps) : `⏳ ${t(`why.${W.attackStatus(s, c)}`)}`),
+        button(`⚔ ${t(c.capital ? 'act.battle' : 'act.skirmish')}`, () => this.battle(c), `btn primary ${c.capital ? 'battle-btn' : 'skirmish-btn'}`, W.attackStatus(s, c) !== 'ok'),
       );
     }
     return p;
@@ -195,7 +195,7 @@ export class Game {
       'div',
       { class: 'panel' },
       h('h3', {}, site.kind === 'ruin' ? `🏛 ${t('tile.ruin')}` : `🗼 ${t('tile.tower')}`),
-      h('p', { class: 'muted' }, st === 'used' ? t('tile.used') : st === 'far' ? t('why.siteFar') : ''),
+      h('p', { class: 'muted' }, st === 'used' ? t('tile.used') : st === 'far' ? t('why.siteFar') : st === 'rest' ? `⏳ ${t('why.rest')}` : site.kind === 'ruin' ? t('ruin.once') : ''),
       button(`🔎 ${t('act.explore')}`, () => this.explore(site), 'btn primary explore-btn', st !== 'ok'),
     );
   }
@@ -229,9 +229,14 @@ export class Game {
       title: `${techById(c.theme).icon} ${t(`theme.${c.theme}`)}`,
       subtitle: t('act.conquer'),
       reward: (r) => (r.solved ? t('puzzle.reward', { stars: puzzleReward(r.clean) }) + ' · ' + t('puzzle.captured') : ''),
+      onStart: () => store.update((st) => (st.world.cities.find((x) => x.id === c.id)!.attemptTurn = st.turn)),
       onDone: async (r) => {
         await this.backFromPuzzle(c.x, c.y);
-        if (!r.solved) return;
+        if (!r.solved) {
+          toast(t('why.rest'), 3000);
+          this.refresh();
+          return;
+        }
         let fresh: number[] = [];
         store.update((s) => (fresh = W.captureVillage(s, c.id)));
         this.afterChange(fresh);
@@ -254,13 +259,11 @@ export class Game {
       title: t('act.upgrade', { level: c.level + 1 }),
       subtitle: t(`theme.${theme}`),
       reward: (r) => `${t('puzzle.reward', { stars: puzzleReward(r.clean, c.level) })} · ${t('puzzle.upgraded', { level: c.level + 1 })}`,
+      // Un intento por turno: se gasta al empezar
+      onStart: () => store.update((st) => (st.world.cities.find((x) => x.id === c.id)!.upgradedTurn = st.turn)),
       onDone: async (r) => {
         await this.backFromPuzzle(c.x, c.y);
-        if (!r.solved) {
-          // Un intento por turno: el fallo también cuenta para no repetir sin parar
-          store.update((st) => (st.world.cities.find((x) => x.id === c.id)!.upgradedTurn = st.turn));
-          return;
-        }
+        if (!r.solved) return;
         let fresh: number[] = [];
         store.update((st) => (fresh = W.upgradeCity(st, c.id)));
         this.afterChange(fresh);
@@ -293,9 +296,20 @@ export class Game {
       target: this.puzzleTarget(isTower ? 'tower' : 'ruin'),
       title: isTower ? t('tile.tower') : t('tile.ruin'),
       subtitle: t(`theme.${theme}`),
+      onStart: () =>
+        store.update((st) => {
+          const sv = st.world.sites.find((x) => x.id === site.id)!;
+          // Las ruinas solo se pueden explorar una vez; la torre, una vez por turno
+          if (isTower) sv.attemptTurn = st.turn;
+          else sv.used = true;
+        }),
       onDone: async (r) => {
         await this.backFromPuzzle(site.x, site.y);
-        if (!r.solved) return;
+        if (!r.solved) {
+          toast(t(isTower ? 'why.rest' : 'ruin.collapsed'), 3000);
+          this.refresh();
+          return;
+        }
         let fresh: number[] = [];
         let msg = '';
         let stars = 0;
@@ -334,11 +348,23 @@ export class Game {
     const tribeId = c.owner;
     const kind: BattleKind = c.capital ? 'final' : 'skirmish';
     const att = W.attackers(s, c);
-    if (!att.length) return;
+    if (W.attackStatus(s, c) !== 'ok') return;
     await this.zoomTo(c.x, c.y);
-    openBattle(tribeId, kind, battleHelps(att, kind), async (o) => {
+    const stake = [...att].sort((a, b) => UNITS[b.type].cost - UNITS[a.type].cost)[0];
+    openBattle(tribeId, kind, battleHelps(att, kind), stake.type, () => store.update((st) => W.startBattle(st, c.id)), async (o) => {
       await this.backFromPuzzle(c.x, c.y);
-      if (o !== 'win') return;
+      if (o === 'lose') {
+        let lost: UnitType | null = null;
+        store.update((st) => (lost = W.loseBattle(st, c.id)));
+        if (lost) toast(t('battle.unitLost', { unit: t(`unit.${lost}`) }), 3500);
+        this.afterChange();
+        return;
+      }
+      store.update((st) => (st.pending = null));
+      if (o !== 'win') {
+        this.afterChange();
+        return;
+      }
       let fresh: number[] = [];
       store.update((st) => {
         if (kind === 'final') W.conquerTribe(st, tribeId);
@@ -377,6 +403,10 @@ export class Game {
       toast(t('daily.done', { n: s.daily.streak }), 3000);
       return;
     }
+    if (s.daily.tried === today) {
+      toast(t('daily.triedToday'), 3000);
+      return;
+    }
     const hsh = hashString(today);
     const theme: ThemeId = s.techs[hsh % s.techs.length];
     openPuzzle({
@@ -385,8 +415,14 @@ export class Game {
       title: `🔥 ${t('daily.title')}`,
       subtitle: `${t(`theme.${theme}`)} · ${t('daily.streak', { n: s.daily.streak })}`,
       reward: () => '+5 ★ +1 💎',
+      onStart: () => store.update((st) => (st.daily.tried = today)),
       onDone: (r) => {
-        if (!r.solved) return;
+        if (!r.solved) {
+          // Fallar el desafío rompe la racha
+          store.update((st) => (st.daily.streak = 0));
+          toast(t('daily.failed'), 3500);
+          return;
+        }
         const y = new Date();
         y.setDate(y.getDate() - 1);
         store.update((st) => {

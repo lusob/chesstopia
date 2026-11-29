@@ -18,6 +18,8 @@ export interface ThemeStats {
   hinted: number;
 }
 
+export type Pending = { kind: 'puzzle'; rating: number; theme: ThemeId } | { kind: 'battle'; cityId: number };
+
 export interface GameState {
   version: 1;
   createdAt: number;
@@ -33,7 +35,9 @@ export interface GameState {
   nextUnitId: number;
   stats: Partial<Record<ThemeId, ThemeStats>>;
   seen: string[]; // puzzles ya servidos (recientes)
-  daily: { last: string; streak: number; best: number };
+  daily: { last: string; streak: number; best: number; tried?: string };
+  /** Puzzle o batalla en curso: si se abandona (recarga, cierre), cuenta como derrota. */
+  pending: Pending | null;
   achievements: string[];
   lessonsSeen: ThemeId[];
   tutorialStep: number;
@@ -61,6 +65,7 @@ export function newGameState(world: WorldData): GameState {
     stats: {},
     seen: [],
     daily: { last: '', streak: 0, best: 0 },
+    pending: null,
     achievements: [],
     lessonsSeen: [],
     tutorialStep: 0,

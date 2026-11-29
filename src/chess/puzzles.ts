@@ -131,10 +131,13 @@ export class PuzzleSession {
     return m;
   }
 
-  /** Puntuación para el rating: 1 limpio, 0.5 con ayuda/errores, 0 si se rinde. */
+  /**
+   * Puntuación para el rating: 1 limpio, 0.5 con un error,
+   * 0 con pista, con 2+ errores o si se rinde.
+   */
   score(gaveUp = false): number {
-    if (gaveUp) return 0;
-    return this.mistakes === 0 && this.hints === 0 ? 1 : this.mistakes > 1 ? 0 : 0.5;
+    if (gaveUp || this.hints > 0 || this.mistakes > 1) return 0;
+    return this.mistakes === 0 ? 1 : 0.5;
   }
 }
 

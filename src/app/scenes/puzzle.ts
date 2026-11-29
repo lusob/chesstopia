@@ -5,7 +5,7 @@ import { updateRating } from '../../chess/rating';
 import type { ThemeId } from '../../progression/techTree';
 import { store } from '../../state/store';
 import { t } from '../../i18n';
-import { button, h } from '../../ui/dialogs';
+import { button, confirmDialog, h } from '../../ui/dialogs';
 import { sfx } from '../../ui/sounds';
 import { haptic, confetti } from '../../render/fx';
 import { wait } from '../../render/tween';
@@ -31,6 +31,8 @@ export interface PuzzleOpts {
   onDone: (r: PuzzleResult) => void;
   /** Si es true no afecta al rating (lecciones). */
   practice?: boolean;
+  /** Se llama cuando el puzzle empieza de verdad (el intento queda gastado). */
+  onStart?: () => void;
 }
 
 declare global {
@@ -55,6 +57,7 @@ export function openPuzzle(o: PuzzleOpts) {
   let locked = true;
   let finished = false;
   let hintLevel = 0;
+  let started = false;
 
   push({ el, destroy: () => board?.destroy() });
 
@@ -63,7 +66,7 @@ export function openPuzzle(o: PuzzleOpts) {
     status.className = `status ${cls}`;
   };
 
-  const hintBtn = button(`💡 ${t('puzzle.hint')}`, () => hint(), 'btn hint-btn');
+  const hintBtn = button(`💡 ${t('puzzle.hint')}${o.practice ? '' : ` · ${t('puzzle.hintCost')}`}`, () => hint(), 'btn hint-btn');
   const giveUpBtn = button(`🏳 ${t('puzzle.giveUp')}`, () => giveUp(false), 'btn ghost');
 
   const exclude = store.s.seen;
@@ -96,6 +99,10 @@ export function openPuzzle(o: PuzzleOpts) {
     board.setPosition(s.chess.fen(), [m.from, m.to]);
     locked = false;
     el.dataset.ready = '1';
+    started = true;
+    // Si se abandona (recarga o cierre de la app) contará como fallado
+    if (!o.practice) store.update((st) => (st.pending = { kind: 'puzzle', rating: p.rating, theme: p.theme }));
+    o.onStart?.();
     setStatus(t('puzzle.findBest'));
   }
 
@@ -152,7 +159,8 @@ export function openPuzzle(o: PuzzleOpts) {
 
   async function giveUp(close: boolean) {
     if (finished) return;
-    if (!session || !board || locked) {
+    if (!started || !session || !board) {
+      // Aún no ha empezado: salir no cuenta
       if (close) {
         finished = true;
         pop();
@@ -160,11 +168,16 @@ export function openPuzzle(o: PuzzleOpts) {
       return;
     }
     if (close) {
-      // Cerrar sin terminar no penaliza si aún no se ha jugado nada
-      finished = true;
-      pop();
-      return;
+      if (o.practice) {
+        finished = true;
+        pop();
+        return;
+      }
+      // Salir a medias cuenta como fallado (se enseña la solución)
+      if (!(await confirmDialog(t('puzzle.exitConfirm')))) return;
     }
+    while (locked && !finished) await wait(100);
+    if (finished) return;
     locked = true;
     const s = session;
     while (!s.done) {
@@ -189,6 +202,7 @@ export function openPuzzle(o: PuzzleOpts) {
     const before = store.s.rating.r;
     const score = solved ? s.score() : 0;
     store.update((st) => {
+      st.pending = null;
       if (!o.practice) {
         st.rating = updateRating(st.rating, p.rating, score);
         st.ratingHistory.push(st.rating.r);
