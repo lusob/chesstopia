@@ -2,6 +2,9 @@ import { describe, expect, it } from 'vitest';
 import { dist, generateWorld } from '../src/world/mapgen';
 import { TRIBES } from '../src/progression/rivals';
 import { THEMES } from '../src/progression/techTree';
+import { makeCityName } from '../src/world/names';
+import { newGameState } from '../src/state/store';
+import * as W from '../src/world/world';
 
 describe('generación de mapa', () => {
   it('es reproducible por semilla', () => {
@@ -26,6 +29,11 @@ describe('generación de mapa', () => {
         spots.add(k);
       }
       for (const c of w.cities) expect(THEMES).toContain(c.theme);
+      // Nombres: las ciudades con dueño tienen nombre único; los pueblos libres, ninguno
+      const names = w.cities.filter((c) => c.owner !== null).map((c) => c.name);
+      expect(names.every((n) => typeof n === 'string' && n.length >= 3)).toBe(true);
+      expect(new Set(names).size).toBe(names.length);
+      expect(w.cities.filter((c) => c.owner === null).every((c) => c.name === null)).toBe(true);
       // Pueblo básico cerca de la capital
       const cap = caps.find((c) => c.owner === 'player')!;
       const near = w.cities.filter((c) => !c.capital && c.owner === null && dist(c, cap) <= 2);
@@ -48,4 +56,22 @@ describe('generación de mapa', () => {
       expect(seen.size).toBe(w.terrain.filter((t) => t !== 'water').length);
     });
   }
+
+  it('al conquistar un pueblo recibe un nombre nuevo de tu tribu', () => {
+    const s = newGameState(generateWorld(77));
+    W.initialReveal(s);
+    const before = new Set(s.world.cities.map((c) => c.name));
+    const v = s.world.cities.find((c) => c.owner === null)!;
+    W.captureVillage(s, v.id);
+    expect(v.name).toBeTruthy();
+    expect(before.has(v.name)).toBe(false);
+  });
+
+  it('cada tribu tiene su propio estilo de nombres', () => {
+    const sample = (lang: Parameters<typeof makeCityName>[0]) => Array.from({ length: 20 }, (_, i) => makeCityName(lang, 5, i));
+    for (const lang of ['player', 0, 1, 2, 3, 4] as const) expect(new Set(sample(lang)).size).toBeGreaterThan(12);
+    const nordic = sample(1);
+    const island = sample(3);
+    expect(nordic.filter((n) => island.includes(n))).toEqual([]);
+  });
 });

@@ -35,6 +35,7 @@ async function run(name, device) {
   const browser = await launch();
   const ctx = await browser.newContext({ ...device, serviceWorkers: 'block' });
   const page = await ctx.newPage();
+  page.setDefaultTimeout(90_000); // Chrome sin GPU renderiza el mapa por software: va lento
   const errors = [];
   page.on('pageerror', (e) => errors.push(e.message));
   page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
@@ -50,6 +51,11 @@ async function run(name, device) {
 }
 
 async function steps(name, page, errors) {
+  // Portada
+  await page.goto(URL);
+  await page.waitForSelector('.cover .new-game');
+  await page.waitForTimeout(900);
+  await page.screenshot({ path: `${OUT}/${name}-0-cover.png` });
   await page.goto(`${URL}?seed=42`);
   await page.waitForFunction(() => window.__ct?.game && window.__ct.store.state);
   await page.waitForTimeout(800);

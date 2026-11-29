@@ -6,10 +6,8 @@ import { drawCity, drawCloud, drawDecoration, drawForest, drawMountain, drawRuin
 import { TRIBES, PLAYER_COLOR, PLAYER_COLOR_CSS } from '../progression/rivals';
 import { MAX_CITY_LEVEL, UNITS } from '../progression/economy';
 import { techById } from '../progression/techTree';
-import { cityName } from '../world/names';
 import { villageStatus } from '../world/world';
 import { animate, ease, lerp } from './tween';
-import { t } from '../i18n';
 
 export class MapView {
   app!: Application;
@@ -229,38 +227,64 @@ export class MapView {
   }
 
   /** Nombre y barra de nivel de cada ciudad; los pueblos libres muestran su tema. */
+  private labelCache = new Map<number, { key: string; box: Container }>();
   private drawLabels(s: GameState, revealed: Set<number>) {
-    this.labelLayer.removeChildren().forEach((c) => c.destroy({ children: true }));
+    // Las etiquetas (texto) son caras de crear: solo se rehacen las que cambian
+    this.labelLayer.removeChildren();
     const N = s.world.size;
+    const alive = new Set<number>();
     for (const c of s.world.cities) {
       if (!revealed.has(c.y * N + c.x)) continue;
       const p = toScreen(c.x, c.y);
+      const locked = c.owner === null && villageStatus(s, c) === 'locked';
+      const key = `${s.world.seed}|${c.owner}|${c.name}|${c.level}|${locked}`;
+      alive.add(c.id);
+      const hit = this.labelCache.get(c.id);
+      if (hit && hit.key === key) {
+        this.labelLayer.addChild(hit.box);
+        continue;
+      }
+      hit?.box.destroy({ children: true });
       const box = new Container();
-      let label: string;
+      this.labelCache.set(c.id, { key, box });
       if (c.owner === null) {
-        const tech = techById(c.theme);
-        const st = villageStatus(s, c);
-        label = `${st === 'locked' ? '🔒' : tech.icon} ${t(`theme.${c.theme}`)}`;
-      } else label = `${c.capital ? '👑 ' : ''}${cityName(s.world.seed, c.id)}`;
+        // Pueblo libre: sin nombre, solo una insignia con el icono del reto (como en Polytopia)
+        const icon = new Text({ text: locked ? '🔒' : techById(c.theme).icon, style: { fontFamily: 'Baloo 2, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xffffff } });
+        icon.anchor.set(0.5);
+        icon.resolution = 2;
+        const disc = new Graphics()
+          .circle(0, 0, 14)
+          .fill({ color: locked ? 0x4a5568 : 0xffffff, alpha: locked ? 0.85 : 0.95 })
+          .circle(0, 0, 14)
+          .stroke({ width: 2.5, color: locked ? 0x2d3748 : 0xf6c92e });
+        icon.position.set(0, 0);
+        box.addChild(disc, icon);
+        box.position.set(p.x, p.y - 44);
+        this.labelLayer.addChild(box);
+        continue;
+      }
+      const label = `${c.capital ? '👑 ' : ''}${c.name ?? ''}`;
       const txt = new Text({ text: label, style: { fontFamily: 'Baloo 2, Trebuchet MS, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xffffff } });
       txt.anchor.set(0.5, 0);
       txt.resolution = 2;
       const w = txt.width + 16;
-      const hasPips = c.owner !== null;
-      const hgt = hasPips ? 32 : 22;
-      const color = c.owner === 'player' ? PLAYER_COLOR : c.owner === null ? 0x3a4a5c : TRIBES[c.owner].color;
+      const hgt = 32;
+      const color = c.owner === 'player' ? PLAYER_COLOR : TRIBES[c.owner].color;
       const bg = new Graphics().roundRect(-w / 2, -1, w, hgt, 9).fill({ color: 0x15202e, alpha: 0.72 });
       box.addChild(bg, txt);
-      if (hasPips) {
-        const pw = 9;
-        const total = MAX_CITY_LEVEL * (pw + 3) - 3;
-        const pips = new Graphics();
-        for (let i = 0; i < MAX_CITY_LEVEL; i++) pips.roundRect(-total / 2 + i * (pw + 3), 22, pw, 5, 2).fill({ color: i < c.level ? color : 0xffffff, alpha: i < c.level ? 1 : 0.25 });
-        box.addChild(pips);
-      }
+      const pw = 9;
+      const total = MAX_CITY_LEVEL * (pw + 3) - 3;
+      const pips = new Graphics();
+      for (let i = 0; i < MAX_CITY_LEVEL; i++) pips.roundRect(-total / 2 + i * (pw + 3), 22, pw, 5, 2).fill({ color: i < c.level ? color : 0xffffff, alpha: i < c.level ? 1 : 0.25 });
+      box.addChild(pips);
       box.position.set(p.x, p.y + 16);
       this.labelLayer.addChild(box);
     }
+    for (const [id, v] of this.labelCache)
+      if (!alive.has(id)) {
+        v.box.destroy({ children: true });
+        this.labelCache.delete(id);
+      }
   }
 
   select(tile: { x: number; y: number } | null) {

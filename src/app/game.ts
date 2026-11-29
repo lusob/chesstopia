@@ -127,7 +127,8 @@ export class Game {
         .map(([, b]) => t(`building.${b}`))
         .join(' · ');
       p.append(
-        h('h3', {}, c.capital && c.tribe === null ? `🏰 ${t('tile.capital', { level: c.level })}` : `🏘 ${c.capital ? t('tile.rivalCapital', { tribe: t(TRIBES[c.tribe!].key) }) : t('tile.villageOf', { theme: t(`theme.${c.theme}`) })} · ${t('tile.city', { level: c.level })}`),
+        h('h3', {}, `${c.capital ? '👑' : '🏘'} ${t('tile.cityName', { name: c.name ?? '', level: c.level })}`),
+        h('p', { class: 'muted small' }, c.capital && c.tribe === null ? t('tile.capital', { level: c.level }) : c.capital ? t('tile.formerCapital', { tribe: t(TRIBES[c.tribe!].key) }) : `${t('tile.cityOf')} · ${t('tile.challenge', { theme: t(`theme.${c.theme}`) })}`),
         h('div', { class: 'pips', style: `--pip:${PLAYER_COLOR_CSS}` }, ...Array.from({ length: MAX_CITY_LEVEL }, (_, i) => h('i', { class: i < c.level ? 'on' : '' }))),
         h('p', { class: 'muted' }, `+${cityIncome(c.level, c.capital)} ★/turno${bld ? ' · ' + bld : ''}`),
       );
@@ -153,7 +154,8 @@ export class Game {
     } else if (c.owner === null) {
       const st = W.villageStatus(s, c);
       p.append(
-        h('h3', {}, `${techById(c.theme).icon} ${t('tile.village', { theme: t(`theme.${c.theme}`) })}`),
+        h('h3', {}, `🛖 ${t('tile.village')}`),
+        h('p', {}, `${techById(c.theme).icon} ${t('tile.challenge', { theme: t(`theme.${c.theme}`) })}`),
         h('p', { class: 'muted' }, st === 'locked' ? t('why.locked', { theme: t(`theme.${c.theme}`) }) : st === 'far' ? t('why.far') : `+${cityIncome(1, false)} ★/turno`),
         button(`⚔ ${t('act.conquer')}`, () => this.conquer(c), 'btn primary conquer-btn', st !== 'ok'),
       );
@@ -163,7 +165,7 @@ export class Game {
       const att = W.attackers(s, c);
       const helps = battleHelps(att, kind);
       p.append(
-        h('h3', {}, c.capital ? `${tribe.bossIcon} ${t('tile.rivalCapital', { tribe: t(tribe.key) })}` : `🏘 ${t('tile.rivalVillage', { tribe: t(tribe.key) })}`),
+        h('h3', {}, c.capital ? `${tribe.bossIcon} ${t('tile.rivalCapital', { name: c.name ?? '', tribe: t(tribe.key) })}` : `🏘 ${t('tile.rivalCity', { name: c.name ?? '', tribe: t(tribe.key) })}`),
         h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset, style: t(`style.${tribe.style}`) })),
         h('p', { class: 'muted small' }, att.length ? helpsText(helps) : t('why.noAttackers')),
         button(`⚔ ${t(c.capital ? 'act.battle' : 'act.skirmish')}`, () => this.battle(c), `btn primary ${c.capital ? 'battle-btn' : 'skirmish-btn'}`, !att.length),
@@ -210,15 +212,16 @@ export class Game {
     openPuzzle({
       theme: c.theme,
       target: this.puzzleTarget('village'),
-      title: t('tile.village', { theme: t(`theme.${c.theme}`) }),
+      title: `${techById(c.theme).icon} ${t(`theme.${c.theme}`)}`,
       subtitle: t('act.conquer'),
-      reward: (r) => (r.solved ? t('puzzle.reward', { stars: puzzleReward(r.clean) }) + ' · ' + t('puzzle.captured', { name: t('tile.village', { theme: t(`theme.${c.theme}`) }) }) : ''),
+      reward: (r) => (r.solved ? t('puzzle.reward', { stars: puzzleReward(r.clean) }) + ' · ' + t('puzzle.captured') : ''),
       onDone: async (r) => {
         await this.backFromPuzzle(c.x, c.y);
         if (!r.solved) return;
         let fresh: number[] = [];
         store.update((s) => (fresh = W.captureVillage(s, c.id)));
         this.afterChange(fresh);
+        toast(t('city.joined', { name: store.s.world.cities.find((x) => x.id === c.id)!.name ?? '' }), 3000);
         sfx('levelup');
         this.reward(c, puzzleReward(r.clean));
         this.tutorialAdvance(1);

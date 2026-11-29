@@ -1,6 +1,7 @@
 // Generación del mundo reproducible por semilla: isla, terreno, capitales, pueblos, ruinas y torres.
 import { TECHS, MAX_TIER, type ThemeId } from '../progression/techTree';
 import { TRIBES } from '../progression/rivals';
+import { makeCityName, type Lang } from './names';
 
 export type Terrain = 'water' | 'grass' | 'forest' | 'mountain';
 export type Owner = 'player' | number | null; // número = id de tribu rival
@@ -15,6 +16,8 @@ export interface City {
   capital: boolean;
   tribe: number | null; // tribu original (capitales)
   upgradedTurn: number;
+  /** Los pueblos libres no tienen nombre hasta que alguien los conquista. */
+  name: string | null;
 }
 
 export interface Site {
@@ -143,7 +146,7 @@ export function generateWorld(seed: number, size = 18): WorldData {
   const playerCap = farthestPick(0, (p) => p.x + p.y)!;
   take(playerCap);
   placed.push(playerCap);
-  cities.push({ id: cid++, ...playerCap, owner: 'player', level: 1, theme: 'mateIn1', capital: true, tribe: null, upgradedTurn: -1 });
+  cities.push({ id: cid++, ...playerCap, owner: 'player', level: 1, theme: 'mateIn1', capital: true, tribe: null, upgradedTurn: -1, name: null });
 
   // Capitales rivales: más lejos cuanto más fuerte es la tribu
   for (const tribe of TRIBES) {
@@ -152,7 +155,7 @@ export function generateWorld(seed: number, size = 18): WorldData {
     if (!p) break;
     take(p);
     placed.push(p);
-    cities.push({ id: cid++, ...p, owner: tribe.id, level: 2, theme: 'mateIn1', capital: true, tribe: tribe.id, upgradedTurn: -1 });
+    cities.push({ id: cid++, ...p, owner: tribe.id, level: 2, theme: 'mateIn1', capital: true, tribe: tribe.id, upgradedTurn: -1, name: null });
   }
 
   // Pueblos
@@ -171,7 +174,7 @@ export function generateWorld(seed: number, size = 18): WorldData {
   villages.forEach((v, i) => {
     const tier = Math.min(MAX_TIER, Math.floor((i / villages.length) * (MAX_TIER + 1)));
     const pool = byTier[tier];
-    cities.push({ id: cid++, ...v, owner: null, level: 1, theme: pool[Math.floor(rand() * pool.length)], capital: false, tribe: null, upgradedTurn: -1 });
+    cities.push({ id: cid++, ...v, owner: null, level: 1, theme: pool[Math.floor(rand() * pool.length)], capital: false, tribe: null, upgradedTurn: -1, name: null });
   });
   // Cada tribu empieza con el pueblo libre más cercano a su capital
   for (const cap of cities.filter((x) => x.capital && x.owner !== 'player')) {
@@ -180,6 +183,14 @@ export function generateWorld(seed: number, size = 18): WorldData {
       .sort((a, b) => dist(a, cap) - dist(b, cap))[0];
     if (v && dist(v, cap) <= 4) v.owner = cap.owner;
   }
+
+  // Nombres: cada tribu bautiza sus ciudades en su idioma
+  const used = new Set<string>();
+  for (const c of cities)
+    if (c.owner !== null) {
+      c.name = makeCityName(c.owner === 'player' ? 'player' : (c.owner as Lang), seed, c.id, used);
+      used.add(c.name);
+    }
 
   // Ruinas y torres de maestro
   const sites: Site[] = [];

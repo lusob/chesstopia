@@ -1,6 +1,7 @@
 // Reglas del mapa (funciones puras sobre GameState, para poder testearlas).
 import type { GameState, Unit } from '../state/store';
 import { dist, type City, type Site } from './mapgen';
+import { makeCityName, type Lang } from './names';
 import { canResearch, TECHS, type ThemeId } from '../progression/techTree';
 import { cityIncome, maxUnits, MAX_CITY_LEVEL, techCost, turnIncome, UNITS, type UnitType } from '../progression/economy';
 import { TRIBES } from '../progression/rivals';
@@ -122,9 +123,17 @@ export function villageStatus(s: GameState, c: City): 'ok' | 'locked' | 'far' {
   return near ? 'ok' : 'far';
 }
 
+/** Bautiza una ciudad recién conquistada en el idioma del conquistador (sin repetir nombres). */
+export function nameCity(s: GameState, c: City, lang: Lang) {
+  if (c.name) return;
+  const used = new Set(s.world.cities.map((x) => x.name).filter((n): n is string => !!n));
+  c.name = makeCityName(lang, s.world.seed, c.id, used);
+}
+
 export function captureVillage(s: GameState, cityId: number): number[] {
   const c = s.world.cities.find((x) => x.id === cityId)!;
   c.owner = 'player';
+  nameCity(s, c, 'player');
   c.level = 1;
   c.upgradedTurn = s.turn;
   return revealAround(s, c.x, c.y, 2);

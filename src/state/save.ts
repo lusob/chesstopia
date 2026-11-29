@@ -1,12 +1,20 @@
 // Persistencia en localStorage + exportar/importar progreso.
 import type { GameState } from './store';
 import { BOARD_THEMES, DEFAULT_BOARD } from '../chess/board';
+import { nameCity } from '../world/world';
+import type { Lang } from '../world/names';
 
 /** Adapta partidas guardadas con versiones anteriores. */
 export function migrate(s: GameState): GameState {
   s.ownedBoardThemes = s.ownedBoardThemes.filter((b) => b in BOARD_THEMES);
   if (!s.ownedBoardThemes.includes(DEFAULT_BOARD)) s.ownedBoardThemes.unshift(DEFAULT_BOARD);
   if (!(s.boardTheme in BOARD_THEMES)) s.boardTheme = DEFAULT_BOARD;
+  // v0.2: nombres de ciudad por tribu (los pueblos libres no tienen)
+  for (const c of s.world.cities) {
+    if (c.name !== undefined && c.name !== null) continue;
+    c.name = null;
+    if (c.owner !== null) nameCity(s, c, c.owner === 'player' ? 'player' : (c.owner as Lang));
+  }
   return s;
 }
 

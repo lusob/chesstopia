@@ -73,4 +73,6 @@ void boot();
 registerSW({
   immediate: true,
   onOfflineReady: () => toast(t('menu.offline')),
+  // La versión nueva se activa sola la próxima vez que se abra la app
+  onNeedRefresh: () => toast(t('menu.updateReady'), 4000),
 });
