@@ -1,8 +1,11 @@
 // Escena del mapa isométrico (PixiJS v8): terreno, ciudades, unidades, niebla y cámara táctil.
-import { Application, Container, Graphics, Text } from 'pixi.js';
+import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { GameState } from '../state/store';
 import { fromScreen, toScreen, diamond, TILE_H, TILE_W } from './iso';
-import { drawCity, drawCloud, drawDecoration, drawForest, drawMountain, drawRuin, drawTile, drawTower, drawWaves, unitSprite, unitTexture } from './sprites';
+import { drawCity, drawCloud, drawDecoration, drawFoam, drawForest, drawMountain, drawRuin, drawTile, drawTower, drawWaves, iconTexture, loadIconTexture, unitSprite, unitTexture } from './sprites';
+import { climateMap, TRIBE_CLIMATE, type Climate } from './climate';
+import { EMOJI_ICON } from '../assets/icons';
+import { TECHS } from '../progression/techTree';
 import { TRIBES, PLAYER_COLOR, PLAYER_COLOR_CSS } from '../progression/rivals';
 import { MAX_CITY_LEVEL, UNITS } from '../progression/economy';
 import { techById } from '../progression/techTree';
@@ -27,6 +30,7 @@ export class MapView {
   private dragStart: { x: number; y: number; wx: number; wy: number; moved: boolean } | null = null;
   private pinch: { d: number; zoom: number } | null = null;
   private size = 0;
+  private climate: Climate[] = [];
   onTileTap: (x: number, y: number) => void = () => {};
 
   static async create(parent: HTMLElement): Promise<MapView> {
@@ -47,6 +51,8 @@ export class MapView {
     v.objLayer.sortableChildren = true;
     v.app.stage.addChild(v.world);
     v.bindInput();
+    // Iconos que se dibujan en el mapa (insignias de pueblos, corona de capital)
+    await Promise.all(['lock', 'crown', ...TECHS.map((t) => EMOJI_ICON[t.icon])].map((n) => loadIconTexture(n)));
     let time = 0;
     v.app.ticker.add((tk) => {
       time += tk.deltaMS / 1000;
@@ -67,6 +73,8 @@ export class MapView {
   /** Construye el terreno (estático) y la niebla. */
   build(s: GameState) {
     this.size = s.world.size;
+    this.climate = climateMap(s.world);
+    const foam = new Graphics();
     this.terrainLayer.removeChildren().forEach((c) => c.destroy());
     this.objLayer.removeChildren().forEach((c) => c.destroy());
     this.waveLayer.removeChildren().forEach((c) => c.destroy());
@@ -85,13 +93,16 @@ export class MapView {
         const isLand = (qx: number, qy: number) => qx >= 0 && qy >= 0 && qx < N && qy < N && s.world.terrain[qy * N + qx] !== 'water';
         let shallow = false;
         if (t === 'water') for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (isLand(x + dx, y + dy)) shallow = true;
-        this.terrainLayer.addChild(drawTile(t, p.x, p.y, variant, shallow));
+        const cl = this.climate[i];
+        this.terrainLayer.addChild(drawTile(t, p.x, p.y, variant, shallow, cl));
+        if (t === 'water') drawFoam(foam, p.x, p.y, [isLand(x, y - 1), isLand(x + 1, y), isLand(x, y + 1), isLand(x - 1, y)]);
         // Detalles (deterministas) en casillas libres
         const h = (x * 73856093) ^ (y * 19349663) ^ s.world.seed;
         const free = !s.world.cities.some((c) => c.x === x && c.y === y) && !s.world.sites.some((c) => c.x === x && c.y === y);
-        if (free && ((t === 'grass' && (h & 7) < 3) || (t === 'water' && !shallow && (h & 15) === 0))) {
+        const iceWater = t === 'water' && cl === 'snow' && (h & 7) < 2;
+        if (free && ((t === 'grass' && (h & 7) < 3) || iceWater || (t === 'water' && !shallow && (h & 15) === 0))) {
           const d = new Graphics();
-          drawDecoration(d, t === 'water' ? 3 : (h >>> 4) % 3, p.x, p.y);
+          drawDecoration(d, t === 'water' ? (iceWater ? 4 : 3) : 10 + ((h >>> 4) % 4), p.x, p.y, cl);
           this.terrainLayer.addChild(d);
         }
         if (t === 'water' && (x * 3 + y * 5) % 4 === 0) {
@@ -107,6 +118,7 @@ export class MapView {
           this.objLayer.addChild(c);
         }
       }
+    this.terrainLayer.addChild(foam);
     // El terreno es estático: se cachea como textura (mucho más ligero en tablets)
     this.terrainLayer.cacheAsTexture(false);
     this.terrainLayer.cacheAsTexture({ resolution: 1 });
@@ -116,23 +128,34 @@ export class MapView {
   /** Redibuja ciudades/unidades/rasgos y disipa la niebla nueva. */
   async refresh(s: GameState) {
     const revealed = new Set(s.revealed);
+    const fresh = new Set<number>();
     for (const [i, c] of this.clouds)
       if (revealed.has(i)) {
         this.clouds.delete(i);
+        fresh.add(i);
         const delay = Math.random() * 250;
         setTimeout(
           () =>
-            animate(700, (t) => {
-              c.alpha = 1 - t;
-              c.scale.set(1 + t * 0.4);
-              c.y = -t * 30;
-              c.zIndex = 1e6;
-            }).then(() => c.destroy()),
+            {
+              // La nube se deshace en bocanadas que salen volando
+              const b = c.getLocalBounds();
+              const cx = b.x + b.width / 2;
+              const cy = b.y + b.height / 2;
+              c.pivot.set(cx, cy);
+              c.position.set(cx, cy);
+              this.puffs(cx, cy, 0xffffff, 5, 34, 900);
+              return animate(650, (t) => {
+                if (c.destroyed) return;
+                c.alpha = 1 - t;
+                c.scale.set(1 + t * 0.5);
+                c.zIndex = 1e6;
+              }).then(() => c.destroy());
+            },
           delay,
         );
       }
 
-    for (const c of [...this.objLayer.children]) if (c.label !== 'cloud') c.destroy();
+    for (const c of [...this.objLayer.children]) if (c.label !== 'cloud' && c.label !== 'fx') c.destroy();
     const N = s.world.size;
     for (let i = 0; i < N * N; i++) {
       const x = i % N;
@@ -143,11 +166,12 @@ export class MapView {
       const hasThing = s.world.cities.some((c) => c.x === x && c.y === y) || s.world.sites.some((c) => c.x === x && c.y === y);
       if (hasThing) continue;
       let g: Graphics | null = null;
-      if (t === 'forest') g = drawForest(p.x, p.y);
-      else if (t === 'mountain') g = drawMountain(p.x, p.y);
+      if (t === 'forest') g = drawForest(p.x, p.y, this.climate[i]);
+      else if (t === 'mountain') g = drawMountain(p.x, p.y, this.climate[i]);
       if (g) {
         g.zIndex = p.y;
         this.objLayer.addChild(g);
+        if (fresh.has(i)) this.popIn(g, p, 150 + Math.random() * 300);
       }
     }
     const vis = (x: number, y: number) => revealed.has(y * N + x);
@@ -155,9 +179,14 @@ export class MapView {
       if (!vis(c.x, c.y)) continue;
       const p = toScreen(c.x, c.y);
       const color = c.owner === 'player' ? PLAYER_COLOR : c.owner === null ? 0x999999 : TRIBES[c.owner].color;
-      const g = drawCity(p.x, p.y, c.level, color, c.capital, c.owner === null);
+      const style: Climate = c.owner === 'player' ? 'meadow' : c.owner === null ? this.climate[c.y * N + c.x] : TRIBE_CLIMATE[c.owner];
+      const g = drawCity(p.x, p.y, c.level, color, c.capital, c.owner === null, style);
+      g.pivot.set(p.x, p.y);
+      g.position.set(p.x, p.y);
       g.zIndex = p.y + 1;
+      g.label = `city:${c.x},${c.y}`;
       this.objLayer.addChild(g);
+      if (fresh.has(c.y * N + c.x)) this.popIn(g, p, 200 + Math.random() * 300);
     }
     for (const site of s.world.sites) {
       if ((site.used && site.kind === 'ruin') || !vis(site.x, site.y)) continue;
@@ -166,11 +195,18 @@ export class MapView {
       if (site.used) g.alpha = 0.55;
       g.zIndex = p.y;
       this.objLayer.addChild(g);
+      if (fresh.has(site.y * N + site.x)) this.popIn(g, p, 250);
     }
     for (const u of s.units) {
       const tex = await unitTexture(UNITS[u.type].piece, PLAYER_COLOR_CSS);
       const unit = new Container();
-      const base = new Graphics().ellipse(0, -2, 20, 9).fill({ color: PLAYER_COLOR, alpha: 0.9 }).ellipse(0, -2, 20, 9).stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
+      const base = new Graphics()
+        .ellipse(3, 2, 21, 9)
+        .fill({ color: 0x0b1a2a, alpha: 0.18 })
+        .ellipse(0, -2, 20, 9)
+        .fill({ color: PLAYER_COLOR, alpha: 0.9 })
+        .ellipse(0, -2, 20, 9)
+        .stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
       const sp = unitSprite(tex);
       if (u.moved) sp.tint = 0xb8c2cc;
       unit.addChild(base, sp);
@@ -183,6 +219,7 @@ export class MapView {
     }
     this.drawTerritory(s, revealed);
     this.drawLabels(s, revealed);
+    this.updateLabelDetail();
   }
 
   /** Territorio de cada ciudad (radio 1) con borde del color de su tribu, como en Polytopia. */
@@ -251,39 +288,51 @@ export class MapView {
       this.labelCache.set(c.id, { key, box });
       if (c.owner === null) {
         // Pueblo libre: sin nombre, solo una insignia con el icono del reto (como en Polytopia)
-        const icon = new Text({
-          text: locked ? '🔒' : techById(c.theme).icon,
-          style: { fontFamily: 'Apple Color Emoji, Segoe UI Emoji, Noto Color Emoji, Segoe UI Symbol, DejaVu Sans, sans-serif', fontSize: 16, fontWeight: '800', fill: 0x1a202c },
-        });
-        icon.anchor.set(0.5);
-        icon.resolution = 2;
+        // Los bloqueados (falta la tecnología) son más pequeños y discretos
+        const r = locked ? 10 : 15;
         const disc = new Graphics()
-          .circle(0, 0, 14)
-          .fill({ color: locked ? 0x4a5568 : 0xffffff, alpha: locked ? 0.85 : 0.95 })
-          .circle(0, 0, 14)
-          .stroke({ width: 2.5, color: locked ? 0x2d3748 : 0xf6c92e });
-        icon.position.set(0, 0);
+          .ellipse(0, r + 2, r * 0.75, 3.5)
+          .fill({ color: 0x000000, alpha: 0.18 })
+          .circle(0, 2, r)
+          .fill({ color: locked ? 0x1f2937 : 0xd69e2e, alpha: locked ? 0.5 : 1 })
+          .circle(0, 0, r)
+          .fill({ color: locked ? 0x2d3748 : 0xffffff, alpha: locked ? 0.6 : 1 })
+          .circle(0, 0, r)
+          .stroke({ width: 2.5, color: 0xf6c92e, alpha: locked ? 0 : 1 });
+        const icon = new Sprite(iconTexture(locked ? 'lock' : EMOJI_ICON[techById(c.theme).icon]));
+        icon.anchor.set(0.5);
+        icon.width = icon.height = locked ? 13 : 22;
+        if (locked) icon.alpha = 0.85;
         box.addChild(disc, icon);
         box.position.set(p.x, p.y - 44);
         box.label = `tile:${c.x},${c.y}`;
         this.labelLayer.addChild(box);
         continue;
       }
-      const label = `${c.capital ? '👑 ' : ''}${c.name ?? ''}`;
-      const txt = new Text({ text: label, style: { fontFamily: 'Baloo 2, Trebuchet MS, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xffffff } });
+      // Ciudad: nombre con contorno (sin caja) y barra de nivel compacta
+      const color = c.owner === 'player' ? PLAYER_COLOR : TRIBES[c.owner].color;
+      const txt = new Text({
+        text: c.name ?? '',
+        style: { fontFamily: 'Baloo 2, Trebuchet MS, sans-serif', fontSize: 15, fontWeight: '800', fill: 0xffffff, stroke: { color: 0x14202e, width: 4, join: 'round' } },
+      });
       txt.anchor.set(0.5, 0);
       txt.resolution = 2;
-      const w = txt.width + 16;
-      const hgt = 32;
-      const color = c.owner === 'player' ? PLAYER_COLOR : TRIBES[c.owner].color;
-      const bg = new Graphics().roundRect(-w / 2, -1, w, hgt, 9).fill({ color: 0x15202e, alpha: 0.72 });
-      box.addChild(bg, txt);
-      const pw = 9;
-      const total = MAX_CITY_LEVEL * (pw + 3) - 3;
-      const pips = new Graphics();
-      for (let i = 0; i < MAX_CITY_LEVEL; i++) pips.roundRect(-total / 2 + i * (pw + 3), 22, pw, 5, 2).fill({ color: i < c.level ? color : 0xffffff, alpha: i < c.level ? 1 : 0.25 });
-      box.addChild(pips);
-      box.position.set(p.x, p.y + 16);
+      const name = new Container();
+      name.addChild(txt);
+      if (c.capital) {
+        const crown = new Sprite(iconTexture('crown'));
+        crown.anchor.set(1, 0);
+        crown.width = crown.height = 18;
+        crown.position.set(-txt.width / 2 - 2, 1);
+        name.addChild(crown);
+      }
+      name.label = 'name';
+      const pw = 8;
+      const total = MAX_CITY_LEVEL * (pw + 2) - 2;
+      const pips = new Graphics().roundRect(-total / 2 - 3, 20, total + 6, 9, 4.5).fill({ color: 0x14202e, alpha: 0.75 });
+      for (let i = 0; i < MAX_CITY_LEVEL; i++) pips.roundRect(-total / 2 + i * (pw + 2), 22.5, pw, 4, 2).fill({ color: i < c.level ? color : 0xffffff, alpha: i < c.level ? 1 : 0.22 });
+      box.addChild(pips, name);
+      box.position.set(p.x, p.y + 14);
       box.label = `tile:${c.x},${c.y}`;
       this.labelLayer.addChild(box);
     }
@@ -294,6 +343,116 @@ export class MapView {
       }
   }
 
+  /** Un objeto "brota" desde el suelo (al descubrir su casilla o al construirse). */
+  private popIn(o: Container, p: { x: number; y: number }, delay = 0) {
+    o.pivot.set(p.x, p.y);
+    o.position.set(p.x, p.y);
+    o.scale.set(0.01);
+    setTimeout(() => void animate(420, (t) => !o.destroyed && o.scale.set(Math.max(0.01, t)), ease.outBack), delay);
+  }
+
+  /** Bocanadas (polvo, nubes) que salen de un punto y se desvanecen. */
+  puffs(x: number, y: number, color = 0xf2ece0, n = 6, dist = 26, ms = 600) {
+    for (let k = 0; k < n; k++) {
+      const a = (k / n) * Math.PI * 2 + Math.random() * 0.6;
+      const r = 6 + Math.random() * 8;
+      const g = new Graphics().circle(0, 0, r).fill({ color });
+      g.label = 'fx';
+      g.position.set(x, y);
+      g.zIndex = 1e6;
+      this.objLayer.addChild(g);
+      const dx = Math.cos(a) * dist;
+      const dy = Math.sin(a) * dist * 0.5;
+      void animate(ms, (t) => {
+        if (g.destroyed) return;
+        g.position.set(x + dx * t, y + dy * t - t * 8);
+        g.alpha = 1 - t;
+        g.scale.set(1 + t * 0.6);
+      }, ease.outCubic).then(() => g.destroy());
+    }
+  }
+
+  /** Bocanadas sobre una casilla. */
+  puffAt(x: number, y: number, color?: number, n?: number, dist?: number, ms?: number) {
+    const p = toScreen(x, y);
+    this.puffs(p.x, p.y + 4, color, n, dist, ms);
+  }
+
+  /** Posición actual de la cámara (para volver a ella). */
+  camera() {
+    return { x: this.world.x, y: this.world.y, zoom: this.zoom };
+  }
+
+  restoreCamera(c: { x: number; y: number; zoom: number }, ms = 500): Promise<void> {
+    const sx = this.world.x;
+    const sy = this.world.y;
+    const sz = this.zoom;
+    return animate(
+      ms,
+      (t) => {
+        this.setZoom(lerp(sz, c.zoom, t));
+        this.world.x = lerp(sx, c.x, t);
+        this.world.y = lerp(sy, c.y, t);
+      },
+      ease.inOutCubic,
+    );
+  }
+
+  /** Anima una unidad saltando casilla a casilla por un camino. */
+  async hopUnit(from: { x: number; y: number }, path: { x: number; y: number }[]) {
+    const unit = this.objLayer.children.find((c) => c.label === 'unit' && (c as Container & { tile?: { x: number; y: number } }).tile?.x === from.x && (c as Container & { tile?: { x: number; y: number } }).tile?.y === from.y);
+    if (!unit) return;
+    let cur = toScreen(from.x, from.y);
+    for (const step of path) {
+      const nxt = toScreen(step.x, step.y);
+      const a = { ...cur };
+      unit.zIndex = Math.max(a.y, nxt.y) + 2;
+      await animate(190, (t) => {
+        if (unit.destroyed) return;
+        unit.position.set(lerp(a.x, nxt.x, t), lerp(a.y, nxt.y, t) + 4 - Math.sin(t * Math.PI) * 22);
+        unit.scale.set(1 + Math.sin(t * Math.PI) * 0.06, 1 - Math.sin(t * Math.PI) * 0.04);
+      }, ease.linear);
+      if (unit.destroyed) return;
+      unit.scale.set(1);
+      this.puffs(nxt.x, nxt.y + 6, 0xefe6d2, 4, 18, 420);
+      cur = nxt;
+    }
+  }
+
+  /** Celebración sobre una ciudad: la ciudad se reconstruye, polvo y destellos del color de la tribu. */
+  celebrateCity(x: number, y: number, color: number) {
+    const p = toScreen(x, y);
+    const city = this.objLayer.children.find((c) => c.label === `city:${x},${y}`);
+    if (city) {
+      city.scale.set(0.2);
+      void animate(600, (t) => !city.destroyed && city.scale.set(Math.max(0.2, t)), ease.outBack);
+    }
+    this.puffs(p.x, p.y + 4, 0xefe6d2, 9, 46, 800);
+    // Anillo que se expande y chispas
+    const ring = new Graphics();
+    ring.label = 'fx';
+    ring.zIndex = 1e6;
+    this.objLayer.addChild(ring);
+    void animate(700, (t) => {
+      if (ring.destroyed) return;
+      ring.clear().ellipse(p.x, p.y, 20 + t * 60, 10 + t * 30).stroke({ width: 5 * (1 - t) + 1, color, alpha: 1 - t });
+    }).then(() => ring.destroy());
+    for (let k = 0; k < 14; k++) {
+      const a = Math.random() * Math.PI * 2;
+      const sp = 30 + Math.random() * 50;
+      const g = new Graphics().star(0, 0, 5, 5, 2.4).fill({ color: k % 2 ? 0xf8c94a : color });
+      g.label = 'fx';
+      g.zIndex = 1e6;
+      this.objLayer.addChild(g);
+      void animate(900, (t) => {
+        if (g.destroyed) return;
+        g.position.set(p.x + Math.cos(a) * sp * t, p.y - 20 + Math.sin(a) * sp * 0.6 * t - 50 * t + 60 * t * t);
+        g.rotation = t * 6;
+        g.alpha = 1 - t * t;
+      }).then(() => g.destroy());
+    }
+  }
+
   select(tile: { x: number; y: number } | null) {
     this.selection.clear();
     if (!tile) return;
@@ -301,7 +460,7 @@ export class MapView {
     this.selection.poly(diamond(p.x, p.y)).stroke({ width: 4, color: 0xffe066 });
     // Rebote al seleccionar
     const obj = this.objLayer.children.find((c) => c.label === 'unit' && c.x === p.x && c.y === p.y + 4);
-    if (obj) animate(350, (t) => obj.scale.set(1 + 0.25 * Math.sin(t * Math.PI)), ease.outCubic);
+    if (obj) animate(350, (t) => !obj.destroyed && obj.scale.set(1 + 0.25 * Math.sin(t * Math.PI)), ease.outCubic);
   }
 
   /** Lo que sobresale de su casilla (insignias, nombres, unidades) también se puede tocar. */
@@ -373,6 +532,13 @@ export class MapView {
   private setZoom(z: number) {
     this.zoom = Math.max(0.35, Math.min(2.2, z));
     this.world.scale.set(this.zoom);
+    this.updateLabelDetail();
+  }
+
+  /** Al alejar la cámara se ocultan los nombres (quedan las barras de nivel y las insignias). */
+  private updateLabelDetail() {
+    const show = this.zoom >= 0.62;
+    for (const box of this.labelLayer.children) for (const ch of (box as Container).children) if (ch.label === 'name') ch.visible = show;
   }
 
   private zoomAt(z: number, cx: number, cy: number) {

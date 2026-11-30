@@ -1,7 +1,7 @@
 // Proyección isométrica 2:1 (tiles en rombo).
 export const TILE_W = 96;
 export const TILE_H = 48;
-export const TILE_DEPTH = 14;
+export const TILE_DEPTH = 20;
 
 export function toScreen(x: number, y: number): { x: number; y: number } {
   return { x: (x - y) * (TILE_W / 2), y: (x + y) * (TILE_H / 2) };

@@ -1,4 +1,5 @@
 // Árbol tecnológico (comprar temas con ★) y lecciones cortas.
+import { richHtml } from '../../assets/icons';
 import { canResearch, MAX_TIER, TECHS, techById, type ThemeId } from '../../progression/techTree';
 import { techCost } from '../../progression/economy';
 import { lessonFor } from '../../ui/lessons';
@@ -26,7 +27,7 @@ export function openTechTree() {
 
   const render = () => {
     const s = store.s;
-    (el.querySelector('#tech-stars') as HTMLElement).innerHTML = `★ <b>${s.stars}</b>`;
+    (el.querySelector('#tech-stars') as HTMLElement).innerHTML = `${richHtml('★')} <b>${s.stars}</b>`;
     grid.innerHTML = '';
     for (let tier = 0; tier <= MAX_TIER; tier++) {
       const col = h('div', { class: 'tech-col' });

@@ -1,4 +1,5 @@
 // Router de escenas. El mapa vive siempre debajo; el resto de escenas se montan encima.
+import { sheet } from '../ui/dialogs';
 export interface Scene {
   el: HTMLElement;
   destroy?: () => void;
@@ -16,6 +17,7 @@ export function sceneRoot(): HTMLElement {
 
 /** Muestra una escena encima de todo (reemplaza la escena superior si `replace`). */
 export function push(scene: Scene, replace = false) {
+  sheet(null); // la hoja de la casilla no debe quedar encima de otra escena
   if (replace) pop();
   scene.el.classList.add('scene');
   sceneRoot().append(scene.el);

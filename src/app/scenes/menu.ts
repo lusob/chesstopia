@@ -1,4 +1,5 @@
 // Portada / menú principal.
+import { setRich } from '../../assets/icons';
 import { store } from '../../state/store';
 import { deleteSave, exportSave, importSave } from '../../state/save';
 import { getLang, setLang, t } from '../../i18n';
@@ -37,7 +38,7 @@ export function openMenu(a: MenuActions) {
     }
   });
   const soundBtn = h('button', { class: 'icon-disc', 'aria-label': t('menu.sound') }) as HTMLButtonElement;
-  const soundLabel = () => (soundBtn.textContent = store.state?.sound === false ? '🔇' : '🔊');
+  const soundLabel = () => (setRich(soundBtn, store.state?.sound === false ? '🔇' : '🔊'));
   soundBtn.addEventListener('click', () => {
     if (!store.state) return;
     store.update((st) => (st.sound = !st.sound));
@@ -50,7 +51,7 @@ export function openMenu(a: MenuActions) {
   const logo = h(
     'h1',
     { class: 'wordmark', 'aria-label': t('app.title') },
-    h('span', { class: 'crown' }, '♛'),
+    h('span', { class: 'crown' }, '👑'),
     h('span', { class: 'w1' }, 'Chess'),
     h('span', { class: 'w2' }, 'Topia'),
   );

@@ -108,6 +108,36 @@ export function moveTargets(s: GameState, u: Unit): { x: number; y: number }[] {
   return out;
 }
 
+/** Camino casilla a casilla hasta un destino alcanzable (para animar el movimiento). */
+export function movePath(s: GameState, u: Unit, tx: number, ty: number): { x: number; y: number }[] {
+  const range = UNITS[u.type].move;
+  const start = tileIdx(s, u.x, u.y);
+  const prev = new Map<number, number>([[start, -1]]);
+  const q: [number, number, number][] = [[u.x, u.y, 0]];
+  const goal = tileIdx(s, tx, ty);
+  while (q.length && !prev.has(goal)) {
+    const [x, y, d] = q.shift()!;
+    if (d === range) continue;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if ((!dx && !dy) || !inBounds(s, nx, ny)) continue;
+        const i = tileIdx(s, nx, ny);
+        if (prev.has(i) || terrainAt(s, nx, ny) === 'water' || !isRevealed(s, nx, ny)) continue;
+        const c = cityAt(s, nx, ny);
+        if (c && c.owner !== null && c.owner !== 'player') continue;
+        prev.set(i, tileIdx(s, x, y));
+        const stop = terrainAt(s, nx, ny) === 'mountain' || terrainAt(s, nx, ny) === 'forest';
+        if (!stop) q.push([nx, ny, d + 1]);
+      }
+  }
+  if (!prev.has(goal)) return [{ x: tx, y: ty }];
+  const out: { x: number; y: number }[] = [];
+  for (let i = goal; i !== start && i !== -1; i = prev.get(i)!) out.unshift({ x: i % s.world.size, y: Math.floor(i / s.world.size) });
+  return out;
+}
+
 export function moveUnit(s: GameState, unitId: number, x: number, y: number): number[] | null {
   const u = s.units.find((v) => v.id === unitId);
   if (!u || !moveTargets(s, u).some((p) => p.x === x && p.y === y)) return null;

@@ -1640,3 +1640,18 @@ body.has-scene .tutorial {
   font-weight: 800;
   color: var(--tc, #c53030);
 }
+/* Iconos SVG propios */
+.ico {
+  display: inline-block;
+  width: 1.2em;
+  height: 1.2em;
+  vertical-align: -0.24em;
+  line-height: 0;
+  flex: none;
+}
+.ico svg {
+  width: 100%;
+  height: 100%;
+  display: block;
+  filter: drop-shadow(0 0.06em 0 rgba(0, 0, 0, 0.18));
+}

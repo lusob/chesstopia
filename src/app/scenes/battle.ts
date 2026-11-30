@@ -1,6 +1,7 @@
 // Partidas contra una tribu (Stockfish con ELO limitado):
 // - escaramuza (pueblo rival): 5+3, el jefe algo más flojo, como mucho 1 pista;
 // - batalla final (capital): 10+5, a fuerza completa y sin pistas.
+import { setRich } from '../../assets/icons';
 import { Chess, type Square } from 'chess.js';
 import { Board } from '../../chess/board';
 import { getEngine } from '../../chess/engine.worker';
@@ -87,8 +88,8 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     const turn = chess.turn();
     const live = { ...clocks };
     if (!over && timer) live[turn] -= now - tickStart;
-    clockMe.textContent = `🙂 ${t('tribe.player')} · ${fmt(live[playerColor])}`;
-    clockBoss.textContent = `${tribe.bossIcon} ${t(tribe.key)} · ${fmt(live[bossColor])}`;
+    setRich(clockMe, `🙂 ${t('tribe.player')} · ${fmt(live[playerColor])}`);
+    setRich(clockBoss, `${tribe.bossIcon} ${t(tribe.key)} · ${fmt(live[bossColor])}`);
     clockMe.classList.toggle('active', turn === playerColor && !over);
     clockBoss.classList.toggle('active', turn !== playerColor && !over);
     clockMe.classList.toggle('low', live[playerColor] < 30_000);
@@ -190,7 +191,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     board.setPosition(chess.fen(), [m.from, m.to]);
     thinking = false;
     if (checkEnd()) return;
-    status.textContent = chess.inCheck() ? `⚠️ ${t('battle.check')} ${t('battle.yourTurn')}` : t('battle.yourTurn');
+    setRich(status, chess.inCheck() ? `⚠️ ${t('battle.check')} ${t('battle.yourTurn')}` : t('battle.yourTurn'));
   }
 
   function checkEnd(): boolean {
@@ -228,7 +229,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
         if (!def || minAtt < VALUE[p.type]) threatened.push(p.square);
       }
     board.setThreats(threatened);
-    status.textContent = threatened.length ? t('battle.threatsOn') : t('battle.threatsNone');
+    setRich(status, threatened.length ? t('battle.threatsOn') : t('battle.threatsNone'));
     renderHelps();
   }
 

@@ -5,7 +5,7 @@ import * as W from '../world/world';
 import * as R from '../world/rivals';
 import { dist, mulberry32, type City, type Site } from '../world/mapgen';
 import { battleHelps, battleReward, BATTLE_RULES, BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type UnitType } from '../progression/economy';
-import { PLAYER_COLOR_CSS, TRIBES } from '../progression/rivals';
+import { PLAYER_COLOR, PLAYER_COLOR_CSS, TRIBES } from '../progression/rivals';
 import { pieceDataUrl } from '../assets/pieces';
 import { techById, type ThemeId } from '../progression/techTree';
 import { dayKey, hashString } from '../chess/puzzles';
@@ -27,7 +27,7 @@ export class Game {
     this.view = await MapView.create(mapRoot);
     this.view.onTileTap = (x, y) => this.tap(x, y);
     onDepthChange((d) => this.view.setPaused(d > 0));
-    window.__ct = { ...(window.__ct ?? {}), game: this, store };
+    window.__ct = { ...(window.__ct ?? {}), game: this, store, W, R };
   }
 
   /** Carga la partida actual en el mapa. */
@@ -57,22 +57,32 @@ export class Game {
   }
 
   // ---------- Toques ----------
+  private busy = false;
   tap(x: number, y: number) {
-    if (depth() > 0) return;
+    if (depth() > 0 || this.busy) return;
     const s = store.s;
     // Mover unidad seleccionada
     if (this.selectedUnit !== null) {
       const u = s.units.find((v) => v.id === this.selectedUnit);
       if (u && W.moveTargets(s, u).some((p) => p.x === x && p.y === y)) {
+        const from = { x: u.x, y: u.y };
+        const path = W.movePath(s, u, x, y);
         let fresh: number[] | null = null;
         store.update((st) => (fresh = W.moveUnit(st, u.id, x, y)));
         haptic(10);
-        sfx('move');
         this.selectedUnit = null;
         this.view.showTargets([]);
-        this.view.select({ x, y });
-        this.afterChange(fresh ?? []);
-        this.info(x, y, false);
+        this.view.select(null);
+        sheet(null);
+        // La unidad salta casilla a casilla y después se despeja la niebla
+        this.busy = true;
+        void this.view.hopUnit(from, path).then(() => {
+          this.busy = false;
+          sfx('move');
+          this.view.select({ x, y });
+          this.afterChange(fresh ?? []);
+          this.info(x, y, false);
+        });
         return;
       }
     }
@@ -251,6 +261,7 @@ export class Game {
         let fresh: number[] = [];
         store.update((s) => (fresh = W.captureVillage(s, c.id)));
         this.afterChange(fresh);
+        this.view.celebrateCity(c.x, c.y, PLAYER_COLOR);
         toast(t('city.joined', { name: store.s.world.cities.find((x) => x.id === c.id)!.name ?? '' }), 3000);
         sfx('levelup');
         this.reward(c, puzzleReward(r.clean));
@@ -278,6 +289,7 @@ export class Game {
         let fresh: number[] = [];
         store.update((st) => (fresh = W.upgradeCity(st, c.id)));
         this.afterChange(fresh);
+        this.view.celebrateCity(c.x, c.y, PLAYER_COLOR);
         sfx('levelup');
         if (c.level + 1 >= 3) fireworks(1800);
         this.reward(c, puzzleReward(r.clean, c.level));
@@ -292,6 +304,7 @@ export class Game {
     sfx('levelup');
     haptic(20);
     this.afterChange();
+    this.view.puffAt(c.x, c.y, 0xffffff, 7, 30, 600);
     this.info(c.x, c.y, false);
     this.tutorialAdvance(2);
   }
@@ -382,7 +395,9 @@ export class Game {
         if (kind === 'final') W.conquerTribe(st, tribeId);
         else fresh = W.conquerRivalVillage(st, c.id);
       });
+      const taken = kind === 'final' ? store.s.world.cities.filter((x) => x.owner === 'player' && (x.id === c.id || x.tribe === tribeId)) : [c];
       this.afterChange(kind === 'final' ? [1] : fresh);
+      for (const tc of taken) this.view.celebrateCity(tc.x, tc.y, PLAYER_COLOR);
       const prize = battleReward(kind, TRIBES[tribeId].elo + BATTLE_RULES[kind].eloOffset + bonus);
       store.update((st) => (st.gems += prize.gems));
       this.reward(c, prize.stars);
@@ -412,10 +427,22 @@ export class Game {
     store.update((s) => (events = R.rivalTurn(s)));
     if (!events.length) return;
     this.afterChange();
+    const cam = this.view.camera();
+    let moved = false;
     for (const e of events.filter((x) => x.kind !== 'raid').slice(0, 3)) {
-      await wait(500);
-      toast(this.rivalEventText(e), 4000);
+      await wait(400);
+      const c = store.s.world.cities.find((x) => x.id === e.cityId)!;
+      // Si se ve en el mapa, la cámara va a mirarlo un momento
+      if (store.s.revealed.includes(c.y * store.s.world.size + c.x)) {
+        moved = true;
+        await this.view.focus(c.x, c.y, Math.max(1, this.view.getZoom()), 550);
+        this.view.celebrateCity(c.x, c.y, TRIBES[e.tribe].color);
+        sfx(e.kind === 'repelled' ? 'good' : 'fog');
+        toast(this.rivalEventText(e), 4000);
+        await wait(900);
+      } else toast(this.rivalEventText(e), 4000);
     }
+    if (moved && !store.s.threat) await this.view.restoreCamera(cam);
     if (store.s.threat) {
       await wait(600);
       await this.threatPrompt();
@@ -486,6 +513,7 @@ export class Game {
         }
         store.update((st) => R.loseCity(st));
         sfx('lose');
+        this.view.puffAt(c.x, c.y, 0x6b6b6b, 10, 50, 900);
         toast(t('raid.lost', { name: c.name ?? '', tribe: t(tr.key) }), 5000);
         this.afterChange();
       },

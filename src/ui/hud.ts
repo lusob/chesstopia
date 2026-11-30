@@ -1,4 +1,5 @@
 // HUD estilo Polytopia: barra superior oscura con estadísticas y botones redondos abajo.
+import { richHtml } from '../assets/icons';
 import { store, type GameState } from '../state/store';
 import { income } from '../world/world';
 import { t } from '../i18n';
@@ -42,7 +43,7 @@ export function mountHud(root: HTMLElement, a: HudActions) {
   root.append(top, bottom);
   const render = (s: GameState) => {
     turn.querySelector('b')!.textContent = String(s.turn);
-    stars.querySelector('b')!.innerHTML = `★ ${s.stars} <em>+${income(s)}</em>`;
+    stars.querySelector('b')!.innerHTML = `${richHtml('★')} ${s.stars} <em>+${income(s)}</em>`;
     gems.querySelector('b')!.textContent = String(s.gems);
     rating.querySelector('b')!.textContent = String(s.rating.r);
   };

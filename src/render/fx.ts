@@ -1,4 +1,6 @@
 // Efectos DOM: ★ volando al contador, fuegos artificiales, confeti y háptica.
+import { richHtml } from '../assets/icons';
+
 export function haptic(ms: number | number[] = 15) {
   try {
     navigator.vibrate?.(ms);
@@ -16,7 +18,7 @@ export function flyStars(from: { x: number; y: number }, n: number, target = '#h
   for (let i = 0; i < Math.min(n, 12); i++) {
     const s = document.createElement('div');
     s.className = 'fly-star';
-    s.textContent = '★';
+    s.innerHTML = richHtml('★');
     document.body.append(s);
     const ox = (Math.random() - 0.5) * 80;
     const oy = (Math.random() - 0.5) * 60 - 30;

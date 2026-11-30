@@ -1,4 +1,5 @@
 // Escena de puzzle: el rival juega, el niño busca la mejor jugada. Errores = reintento con pista.
+import { setRich } from '../../assets/icons';
 import { Board } from '../../chess/board';
 import { pickPuzzle, PuzzleSession, uciToMove, type Puzzle } from '../../chess/puzzles';
 import { updateRating } from '../../chess/rating';
@@ -62,7 +63,7 @@ export function openPuzzle(o: PuzzleOpts) {
   push({ el, destroy: () => board?.destroy() });
 
   const setStatus = (msg: string, cls = '') => {
-    status.textContent = msg;
+    setRich(status, msg);
     status.className = `status ${cls}`;
   };
 

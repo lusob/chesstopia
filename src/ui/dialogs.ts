@@ -1,6 +1,7 @@
 // Diálogos, hojas inferiores y avisos (toasts).
 import { sfx } from './sounds';
 import { t } from '../i18n';
+import { richNodes } from '../assets/icons';
 
 export function h<K extends keyof HTMLElementTagNameMap>(
   tag: K,
@@ -16,7 +17,8 @@ export function h<K extends keyof HTMLElementTagNameMap>(
       if (v) el.setAttribute(k, '');
     } else el.setAttribute(k, v);
   }
-  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(c);
+  // Los emojis de los textos se convierten en iconos SVG propios
+  for (const c of children) if (c !== null && c !== undefined && c !== false) el.append(...(typeof c === 'string' ? richNodes(c) : [c]));
   return el;
 }
 
