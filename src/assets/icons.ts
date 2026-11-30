@@ -154,7 +154,22 @@ const ICONS: Record<string, string> = {
     rect(29, 38, 6, 9, '#3b2a6b', 3) +
     circ(32, 5, 4, '#f6c445'),
   search: lit((c) => circ(26, 26, 18, c), '#d8eefc', '#b4d7ee') + stroke('M26 8 A18 18 0 1 0 26.1 8', '#5c6b7d', 6) + stroke('M39 39 L56 56', '#7b4f2c', 9),
-  target: lit((c) => circ(32, 32, 24, c), '#ff6b6b', '#e04848') + circ(32, 32, 16, '#ffffff') + circ(32, 32, 9, '#e04848') + circ(32, 32, 3.5, '#ffffff') + stroke('M32 2 L32 14 M32 50 L32 62 M2 32 L14 32 M50 32 L62 32', '#ffffff', 4),
+  target:
+    // Encuadrar: esquinas de visor alrededor de una islita isométrica con tu castillo y una chincheta
+    stroke('M4 16 V7 Q4 4 7 4 H16 M48 4 H57 Q60 4 60 7 V16 M60 48 V57 Q60 60 57 60 H48 M16 60 H7 Q4 60 4 57 V48', '#2b6cb0', 4.5) +
+    poly('9,38 32,49.5 32,56 9,44.5', '#b7834f') +
+    poly('55,38 32,49.5 32,56 55,44.5', '#8f6237') +
+    poly('9,38 32,26.5 55,38 32,49.5', '#95dc5e') +
+    poly('32,26.5 55,38 32,49.5', '#7cc64e') +
+    poly('14,39 19,36.5 19,33 14,35.5', '#5aa83c') +
+    poly('17,41.5 22,39 22,35 17,37.5', '#4c9a33') +
+    lit((c) => rect(33, 33, 12, 10, c), '#fbf3e3', '#dccaa8') +
+    lit((c) => poly('31.5,34 39,26 46.5,34', c), '#4b9be6', '#2b6cb0') +
+    rect(37.5, 37.5, 3, 5.5, '#6b4a33') +
+    poly('22,26 26,26 24,38', '#8f9bab') +
+    lit((c) => circ(24, 17, 10, c), '#f06b6b', '#c53030') +
+    circ(24, 17, 3.6, '#ffffff') +
+    circ(20.5, 13, 2.3, '#ffb3b3'),
   sound: lit((c) => poly('6,24 18,24 32,11 32,53 18,40 6,40', c), '#ffffff', '#dbe3ec') + stroke('M40 24 C44 28 44 36 40 40 M46 17 C54 25 54 39 46 47', '#ffffff', 4),
   mute: lit((c) => poly('6,24 18,24 32,11 32,53 18,40 6,40', c), '#ffffff', '#dbe3ec') + stroke('M41 25 L55 39 M55 25 L41 39', '#ffffff', 5),
   book:

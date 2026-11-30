@@ -839,7 +839,7 @@ body.has-scene #hud {
   text-align: center;
 }
 .menu-card h1 {
-  font-size: 44px;
+  font-size: 38px;
   color: var(--primary);
 }
 .tagline {
@@ -1936,6 +1936,7 @@ body.has-scene .tutorial {
   display: none;
 }
 .recenter-btn .disc {
+  font-size: 38px;
   animation: recenter-pulse 1.6s ease-in-out 0.4s infinite;
 }
 @keyframes recenter-in {
