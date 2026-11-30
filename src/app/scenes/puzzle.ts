@@ -67,6 +67,10 @@ export function openPuzzle(o: PuzzleOpts) {
     status.className = `status ${cls}`;
   };
 
+  // Partidas de verdad: una sola pista (señala la pieza, nunca la jugada) y 3 errores = fallado.
+  // En las lecciones (práctica) las pistas son libres.
+  const MAX_HINTS = 1;
+  const MAX_MISTAKES = 3;
   const hintBtn = button(`💡 ${t('puzzle.hint')}${o.practice ? '' : ` · ${t('puzzle.hintCost')}`}`, () => hint(), 'btn hint-btn');
   const giveUpBtn = button(`🏳 ${t('puzzle.giveUp')}`, () => giveUp(false), 'btn ghost');
 
@@ -124,11 +128,16 @@ export function openPuzzle(o: PuzzleOpts) {
       }
       sfx('wrong');
       haptic([30, 40, 30]);
-      setStatus(t('puzzle.wrong'), 'bad');
+      const left = MAX_MISTAKES - s.mistakes;
+      setStatus(o.practice ? t('puzzle.wrong') : left > 0 ? t('puzzle.wrongLeft', { n: left }) : t('puzzle.tooMany'), 'bad');
       await wait(450);
       board.setPosition(before, null);
       board.shake();
-      hintBtn.classList.add('pulse');
+      if (!o.practice && s.mistakes >= MAX_MISTAKES) {
+        locked = false;
+        return giveUp(false);
+      }
+      if (!hintBtn.disabled) hintBtn.classList.add('pulse');
       locked = false;
       return;
     }
@@ -152,6 +161,17 @@ export function openPuzzle(o: PuzzleOpts) {
   function hint() {
     if (!session || !board || locked) return;
     const exp = session.expected;
+    if (!o.practice) {
+      // Solo se señala la pieza que hay que mover; la jugada la tiene que encontrar el jugador
+      if (session.hints >= MAX_HINTS || hintLevel > 0) return;
+      session.hints++;
+      hintLevel = 1;
+      board.setHint([exp.slice(0, 2)]);
+      hintBtn.disabled = true;
+      hintBtn.classList.remove('pulse');
+      setStatus(t('puzzle.hintUsed'));
+      return;
+    }
     session.hints++;
     hintLevel++;
     if (hintLevel === 1) board.setHint([exp.slice(0, 2)]);
