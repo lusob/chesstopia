@@ -15,7 +15,7 @@ import { popAll } from './app/router';
 import { detectLang, savedLang, setLang, t } from './i18n';
 import { setSoundEnabled } from './ui/sounds';
 import { toast } from './ui/dialogs';
-import { setPieceSet } from './progression/cosmetics';
+import { setCaptureStyle, setPieceSet } from './progression/cosmetics';
 
 setLang(savedLang() ?? detectLang());
 document.querySelector('meta[name=description]')?.setAttribute('content', t('app.tagline'));
@@ -32,6 +32,7 @@ function startWith(s: GameState) {
   store.set(s);
   setSoundEnabled(s.sound);
   setPieceSet(s.pieceSet);
+  setCaptureStyle(s.captureFx);
   game.load();
   started = true;
   if (penalty) toast(t(penalty.key, { unit: penalty.unit ? t(`unit.${penalty.unit}`) : '' }), 5000);

@@ -61,6 +61,8 @@ export interface GameState {
   ownedPieceSets: string[];
   victoryFx: string;
   ownedFx: string[];
+  captureFx: string;
+  ownedCaptureFx: string[];
   sound: boolean;
 }
 
@@ -96,6 +98,8 @@ export function newGameState(world: WorldData): GameState {
     ownedPieceSets: ['classic'],
     victoryFx: 'classic',
     ownedFx: ['classic'],
+    captureFx: 'launch',
+    ownedCaptureFx: ['fade', 'launch'],
     sound: true,
   };
 }

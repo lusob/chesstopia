@@ -5,11 +5,12 @@ import { button, h, toast } from '../../ui/dialogs';
 import { sfx } from '../../ui/sounds';
 import { confetti, confettiRain, haptic } from '../../render/fx';
 import { pieceDataUrl, type PieceType } from '../../assets/pieces';
-import { BOARD_THEMES, boardStyle, FX_STYLES, PIECE_SETS, pieceSetId, RARITY_COLOR, setPieceSet, type Rarity } from '../../progression/cosmetics';
+import { playCapture, type CaptureStyle } from '../../chess/captureFx';
+import { BOARD_THEMES, boardStyle, CAPTURE_STYLES, setCaptureStyle, FX_STYLES, PIECE_SETS, pieceSetId, RARITY_COLOR, setPieceSet, type Rarity } from '../../progression/cosmetics';
 import { PLAYER_COLOR_CSS } from '../../progression/rivals';
 import { pop, push } from '../router';
 
-type Tab = 'boards' | 'pieces' | 'fx';
+type Tab = 'boards' | 'pieces' | 'captures' | 'fx';
 
 interface Item {
   id: string;
@@ -101,6 +102,40 @@ export function openShop(start: Tab = 'boards') {
           }),
         use: () => (store.update((st) => (st.pieceSet = id)), setPieceSet(id), changed(), render()),
       }));
+    if (tab === 'captures')
+      return (Object.entries(CAPTURE_STYLES) as [CaptureStyle, (typeof CAPTURE_STYLES)[CaptureStyle]][]).map(([id, cs]) => {
+        let board: HTMLElement | null = null;
+        const tryIt = () => {
+          const img = board?.querySelector<HTMLImageElement>('img.victim');
+          if (!img || img.style.visibility === 'hidden') return;
+          sfx('capture');
+          void playCapture(img, board!, id).then(() => setTimeout(() => (img.style.visibility = ''), 250));
+        };
+        const b = button('▶', tryIt, 'btn ghost try-btn');
+        b.title = b.ariaLabel = t('shop.try');
+        return {
+          id,
+          name: t(`capture.${id}`),
+          cost: cs.cost,
+          rarity: cs.rarity,
+          preview: () => {
+            board = miniBoard(s.boardTheme, [['n', 'w', 9], ['q', 'b', 6]]);
+            board.querySelectorAll('img')[1]?.classList.add('victim');
+            board.addEventListener('click', tryIt);
+            return board;
+          },
+          owned: s.ownedCaptureFx.includes(id),
+          inUse: s.captureFx === id,
+          buy: () =>
+            purchase(cs.cost, t(`capture.${id}`), () => el.querySelector(`[data-id="${id}"]`), () => {
+              store.s.ownedCaptureFx.push(id);
+              store.s.captureFx = id;
+              setCaptureStyle(id);
+            }),
+          use: () => (store.update((st) => (st.captureFx = id)), setCaptureStyle(id), render()),
+          extra: b,
+        };
+      });
     return Object.entries(FX_STYLES).map(([id, fx]) => ({
       id,
       name: t(`fx.${id}`),
@@ -148,7 +183,7 @@ export function openShop(start: Tab = 'boards') {
         h('div', { class: 'titles' }, h('h2', {}, `🎨 ${t('shop.title')}`), h('p', {}, t('shop.hint'))),
         h('div', { class: 'chip gems' }, '💎 ', h('b', {}, String(s.gems))),
       ),
-      h('div', { class: 'shop-tabs' }, tabBtn('boards', '♟'), tabBtn('pieces', '♛'), tabBtn('fx', '🎉')),
+      h('div', { class: 'shop-tabs' }, tabBtn('boards', '♟'), tabBtn('pieces', '♛'), tabBtn('captures', '💥'), tabBtn('fx', '🎉')),
       grid,
     );
   };

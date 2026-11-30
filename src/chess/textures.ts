@@ -73,6 +73,21 @@ export function squareTexture(pattern: Pattern, color: string, dark: boolean, va
       const y = py * k;
       let c: RGB = base;
       switch (pattern) {
+        case 'facets': {
+          // Casilla facetada: rejilla 2×2, cada celda partida en dos triángulos con su propio tono
+          const cx = Math.min(1, Math.floor((px / size) * 2));
+          const cy = Math.min(1, Math.floor((py / size) * 2));
+          const fx = (px / size) * 2 - cx;
+          const fy = (py / size) * 2 - cy;
+          const flip = ((cx * 3 + cy * 5 + variant) & 1) === 1;
+          const tri = flip ? (fx + fy < 1 ? 0 : 1) : fx > fy ? 0 : 1;
+          const h = ((cx * 7 + cy * 13 + tri * 5 + variant * 11) * 2654435761) >>> 0;
+          const r = (h % 1000) / 1000;
+          // Más luz en las caras de arriba-izquierda
+          const lit = tri === 0 ? (flip ? 0.06 : 0.02) : flip ? -0.05 : -0.02;
+          c = mul(base, 0.95 + r * 0.1 + lit - (cx + cy) * 0.015);
+          break;
+        }
         case 'grain': {
           // Veta: líneas casi paralelas deformadas por ruido, más fibras finas
           let ny = y + fbm(x * 0.012, y * 0.05) * 38;

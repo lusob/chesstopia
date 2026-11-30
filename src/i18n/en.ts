@@ -309,4 +309,13 @@ export const en: Record<string, string> = {
   'fx.hearts': 'Hearts',
   'fx.snow': 'Blizzard',
   'fx.cosmic': 'Supernova',
+
+  'board.polyisle': 'Polygon isle',
+  'pieces.heroes': 'Polygon heroes',
+  'shop.tab.captures': 'Captures',
+  'capture.fade': 'Fade away',
+  'capture.launch': 'Sent flying!',
+  'capture.shatter': 'Shattered',
+  'capture.explode': 'Explosion',
+  'capture.stardust': 'Stardust',
 };

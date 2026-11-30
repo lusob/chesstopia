@@ -1855,3 +1855,42 @@ body.has-scene .tutorial {
   color: rgba(255, 255, 255, 0.7);
   text-shadow: 0 1px 0 rgba(0, 0, 0, 0.3);
 }
+/* ---------- Animaciones de captura ---------- */
+.cap-fx {
+  position: absolute;
+  z-index: 8;
+  pointer-events: none;
+  will-change: transform;
+}
+.cap-fx img {
+  width: 100%;
+  height: 100%;
+  display: block;
+}
+.cap-dot {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  border-radius: 50%;
+}
+.cap-dot.star {
+  border-radius: 0;
+  clip-path: polygon(50% 0, 61% 35%, 98% 35%, 68% 57%, 79% 91%, 50% 70%, 21% 91%, 32% 57%, 2% 35%, 39% 35%);
+}
+.cap-pow {
+  position: absolute;
+  z-index: 9;
+  pointer-events: none;
+  background: #ffd54a;
+  clip-path: polygon(50% 0, 60% 30%, 95% 15%, 72% 45%, 100% 62%, 66% 66%, 75% 100%, 50% 75%, 25% 100%, 34% 66%, 0 62%, 28% 45%, 5% 15%, 40% 30%);
+}
+.cap-boom {
+  position: absolute;
+  z-index: 7;
+  pointer-events: none;
+  border-radius: 50%;
+  background: radial-gradient(circle, #fff6c2 0%, #ffb347 35%, rgba(255, 90, 30, 0.6) 60%, rgba(255, 90, 30, 0) 72%);
+}
+.mini-board {
+  cursor: pointer;
+}

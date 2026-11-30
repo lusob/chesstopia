@@ -32,7 +32,8 @@ No accounts, no ads, no server: it is a static site (GitHub Pages) and works off
 - **Battles**: put a unit next to a rival city and challenge the tribe. The tougher the boss, the
   bigger the victory celebration.
 - **Daily challenge** (🔥) with streaks, a **shop** (🎨, with 💎) with textured boards (wood, marble,
-  volcano, galaxy…), piece sets (carved wood, ice, gold & obsidian…) and victory celebrations, **parents’ panel** with stats,
+  volcano, galaxy…), piece sets (carved wood, ice, gold & obsidian, low-poly heroes…), capture animations (sent flying,
+  shattered, explosion, stardust) and victory celebrations, **parents’ panel** with stats,
   and **endless mode** after the campaign.
 
 ## Development

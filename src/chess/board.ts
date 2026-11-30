@@ -2,7 +2,8 @@
 import type { Chess, Square } from 'chess.js';
 import { pieceDataUrl, type PieceType } from '../assets/pieces';
 
-import { boardVars } from '../progression/cosmetics';
+import { boardVars, captureStyle } from '../progression/cosmetics';
+import { playCapture } from './captureFx';
 export { BOARD_THEMES, DEFAULT_BOARD } from '../progression/cosmetics';
 
 export interface BoardOpts {
@@ -177,7 +178,8 @@ export class Board {
     }
     for (const p of leftovers) {
       captured = true;
-      if (animate) p.el.animate([{ opacity: 1 }, { opacity: 0 }], { duration: 200 }).onfinish = () => p.el.remove();
+      // Pieza comida: animación de captura elegida en la tienda
+      if (animate) void playCapture(p.el, this.el, captureStyle()).then(() => p.el.remove());
       else p.el.remove();
     }
     this.pieces = keep;

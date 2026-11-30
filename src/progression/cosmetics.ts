@@ -1,10 +1,11 @@
 // Cosméticos de la tienda (se compran con 💎): tableros temáticos, juegos de piezas y celebraciones.
 import { KEEP_OVERLAY, squareTexture } from '../chess/textures';
+import type { CaptureStyle } from '../chess/captureFx';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#7f8ea0', rare: '#3b8fe0', epic: '#9f5ee8', legendary: '#f0a030' };
 
 /** Dibujos que se superponen a cada casilla (SVG 50×50, en blanco/negro translúcido o a color). */
-export type Pattern = 'grass' | 'dunes' | 'waves' | 'snow' | 'cracks' | 'leaves' | 'grain' | 'veins' | 'sprinkles' | 'lava' | 'stars' | 'lattice';
+export type Pattern = 'facets' | 'grass' | 'dunes' | 'waves' | 'snow' | 'cracks' | 'leaves' | 'grain' | 'veins' | 'sprinkles' | 'lava' | 'stars' | 'lattice';
 
 export interface BoardTheme {
   light: string;
@@ -29,6 +30,7 @@ export const BOARD_THEMES: Record<string, BoardTheme> = {
   candy: { light: '#ffe3f0', dark: '#ff9cc8', edge: '#e0679f', edge2: '#a83d72', pattern: 'sprinkles', cost: 8, rarity: 'epic' },
   lava: { light: '#8a6e66', dark: '#4a3434', edge: '#3a2a2a', edge2: '#1d1416', pattern: 'lava', cost: 10, rarity: 'epic' },
   space: { light: '#3c3f8f', dark: '#1d1d4f', edge: '#2a2560', edge2: '#15123a', pattern: 'stars', cost: 12, rarity: 'legendary' },
+  polyisle: { light: '#bfe47e', dark: '#5fae45', edge: '#8a5a33', edge2: '#5e3a1e', pattern: 'facets', cost: 12, rarity: 'legendary' },
   royal: { light: '#ffe08a', dark: '#7a3fb0', edge: '#c08a1a', edge2: '#7a5408', pattern: 'lattice', cost: 15, rarity: 'legendary' },
 };
 export const DEFAULT_BOARD = 'meadow';
@@ -40,6 +42,8 @@ export function patternBg(p: Pattern, dark: boolean): string {
   const ink = dark ? 'rgba(255,255,255,.22)' : 'rgba(0,0,0,.09)';
   const ink2 = dark ? 'rgba(255,255,255,.12)' : 'rgba(0,0,0,.05)';
   switch (p) {
+    case 'facets':
+      return 'none';
     case 'grass':
       return svgUrl(
         `<path d='M8 38 l3 -7 l2 7 M12 38 l3 -5' stroke='${ink}' stroke-width='2' fill='none' stroke-linecap='round'/><path d='M34 18 l3 -7 l2 7 M38 18 l3 -5' stroke='${ink}' stroke-width='2' fill='none' stroke-linecap='round'/>` +
@@ -119,6 +123,8 @@ export interface PieceSet {
   cost: number;
   rarity: Rarity;
   finish: Finish;
+  /** Formas propias (personajes) en lugar de las clásicas. */
+  shapes?: 'heroes';
 }
 export const PIECE_SETS: Record<string, PieceSet> = {
   classic: { w: { light: '#fffdf7', dark: '#d9dfe6', stroke: '#2a3140' }, b: { light: '#46505f', dark: '#262c36', stroke: '#11151b' }, cost: 0, rarity: 'common', finish: 'gloss' },
@@ -126,6 +132,7 @@ export const PIECE_SETS: Record<string, PieceSet> = {
   ice: { w: { light: '#f0fbff', dark: '#b6e3f5', stroke: '#2f6f99' }, b: { light: '#2f6497', dark: '#1b3c5e', stroke: '#0a1a2b' }, cost: 7, rarity: 'rare', finish: 'glass' },
   jewel: { w: { light: '#e3f7ff', dark: '#9fd8f2', stroke: '#1e5f86' }, b: { light: '#c2304b', dark: '#82172d', stroke: '#3d0812' }, cost: 9, rarity: 'epic', finish: 'glass' },
   candy: { w: { light: '#ffe6f2', dark: '#ffb0d4', stroke: '#a3416e' }, b: { light: '#7a4a2e', dark: '#55311b', stroke: '#2a160b' }, cost: 10, rarity: 'epic', finish: 'gloss' },
+  heroes: { w: { light: '#fff8ea', dark: '#e9d6b4', stroke: '#3a2a1a' }, b: { light: '#55648a', dark: '#323d5c', stroke: '#0f1626' }, cost: 15, rarity: 'legendary', finish: 'matte', shapes: 'heroes' },
   gold: { w: { light: '#ffe38f', dark: '#e0a526', stroke: '#7a4d05' }, b: { light: '#4b4266', dark: '#2a2240', stroke: '#e8b53a' }, cost: 15, rarity: 'legendary', finish: 'metal' },
 };
 export const DEFAULT_PIECES = 'classic';
@@ -153,3 +160,16 @@ export const FX_STYLES: Record<string, FxStyle> = {
   cosmic: { colors: ['#b794f4', '#63b3ed', '#f6e05e', '#ffffff', '#ed64a6'], shape: 'star', icon: '💥', boom: 1, cost: 12, rarity: 'legendary' },
 };
 export const DEFAULT_FX = 'classic';
+
+// ---------------- Animaciones de captura ----------------
+export const CAPTURE_STYLES: Record<CaptureStyle, { icon: string; cost: number; rarity: Rarity }> = {
+  fade: { icon: '✨', cost: 0, rarity: 'common' },
+  launch: { icon: '💥', cost: 0, rarity: 'common' },
+  shatter: { icon: '💔', cost: 5, rarity: 'rare' },
+  explode: { icon: '🔥', cost: 8, rarity: 'epic' },
+  stardust: { icon: '✨', cost: 10, rarity: 'legendary' },
+};
+export const DEFAULT_CAPTURE: CaptureStyle = 'launch';
+let currentCapture: CaptureStyle = DEFAULT_CAPTURE;
+export const setCaptureStyle = (id: string) => (currentCapture = (id in CAPTURE_STYLES ? id : DEFAULT_CAPTURE) as CaptureStyle);
+export const captureStyle = () => currentCapture;
