@@ -67,13 +67,15 @@ const menu = () =>
 
 async function boot() {
   await game.init(document.getElementById('map-root')!);
-  mountHud(document.getElementById('hud')!, {
+  const hud = mountHud(document.getElementById('hud')!, {
     onTech: () => openTechTree(),
     onEndTurn: () => void game.endTurn(),
     onMenu: () => menu(),
     onDaily: () => game.daily(),
     onShop: () => openShop(),
+    onRecenter: () => void game.recenter(),
   });
+  game.view.onLostChange = (lost) => hud.setLost(lost);
   const saved = loadGame();
   if (saved) store.state = saved;
   // Semilla fija por URL (?seed=123) para pruebas reproducibles

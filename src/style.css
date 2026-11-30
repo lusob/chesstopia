@@ -1927,3 +1927,25 @@ body.has-scene .tutorial {
 .mini-board {
   cursor: pointer;
 }
+
+/* Botón para volver a encuadrar el mapa cuando se pierde de vista */
+.recenter-btn {
+  animation: recenter-in 0.35s cubic-bezier(0.2, 1.4, 0.4, 1) both;
+}
+.recenter-btn[hidden] {
+  display: none;
+}
+.recenter-btn .disc {
+  animation: recenter-pulse 1.6s ease-in-out 0.4s infinite;
+}
+@keyframes recenter-in {
+  from {
+    transform: translateY(30px) scale(0.6);
+    opacity: 0;
+  }
+}
+@keyframes recenter-pulse {
+  50% {
+    transform: scale(1.1);
+  }
+}

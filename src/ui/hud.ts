@@ -12,6 +12,7 @@ export interface HudActions {
   onMenu: () => void;
   onDaily: () => void;
   onShop: () => void;
+  onRecenter: () => void;
 }
 
 function roundBtn(icon: string, label: string, onClick: () => void, cls = ''): HTMLButtonElement {
@@ -39,7 +40,10 @@ export function mountHud(root: HTMLElement, a: HudActions) {
     h('div', { class: 'stats' }, turn, stars, gems, rating),
     h('div', { class: 'top-right' }, h('button', { class: 'icon-disc daily-btn', onclick: () => (sfx('click'), a.onDaily()), 'aria-label': t('menu.daily') }, '🔥'), h('button', { class: 'icon-disc', onclick: () => (sfx('click'), a.onShop()), 'aria-label': t('hud.shop') }, '🎨')),
   );
-  const bottom = h('div', { class: 'hud-bottom' }, roundBtn('🧠', t('hud.tech'), a.onTech, 'tech-btn'), roundBtn('⏭', t('hud.endTurn'), a.onEndTurn, 'end-turn primary'));
+  // Aparece solo cuando el mapa se ha ido de la vista
+  const recenter = roundBtn('🎯', t('hud.recenter'), a.onRecenter, 'recenter-btn');
+  recenter.hidden = true;
+  const bottom = h('div', { class: 'hud-bottom' }, roundBtn('🧠', t('hud.tech'), a.onTech, 'tech-btn'), recenter, roundBtn('⏭', t('hud.endTurn'), a.onEndTurn, 'end-turn primary'));
   root.append(top, bottom);
   const render = (s: GameState) => {
     turn.querySelector('b')!.textContent = String(s.turn);
@@ -49,4 +53,9 @@ export function mountHud(root: HTMLElement, a: HudActions) {
   };
   store.subscribe(render);
   if (store.state) render(store.state);
+  return {
+    setLost(lost: boolean) {
+      recenter.hidden = !lost;
+    },
+  };
 }

@@ -46,6 +46,13 @@ export class Game {
     if (s.threat) setTimeout(() => this.threatPrompt(), 400);
   }
 
+  /** Vuelve a encuadrar el mapa sobre tu capital. */
+  async recenter() {
+    if (!store.state) return;
+    const cap = W.playerCapital(store.s);
+    await this.view.focus(cap.x, cap.y, 1, 600);
+  }
+
   refresh() {
     void this.view.refresh(store.s);
   }

@@ -154,6 +154,7 @@ const ICONS: Record<string, string> = {
     rect(29, 38, 6, 9, '#3b2a6b', 3) +
     circ(32, 5, 4, '#f6c445'),
   search: lit((c) => circ(26, 26, 18, c), '#d8eefc', '#b4d7ee') + stroke('M26 8 A18 18 0 1 0 26.1 8', '#5c6b7d', 6) + stroke('M39 39 L56 56', '#7b4f2c', 9),
+  target: lit((c) => circ(32, 32, 24, c), '#ff6b6b', '#e04848') + circ(32, 32, 16, '#ffffff') + circ(32, 32, 9, '#e04848') + circ(32, 32, 3.5, '#ffffff') + stroke('M32 2 L32 14 M32 50 L32 62 M2 32 L14 32 M50 32 L62 32', '#ffffff', 4),
   sound: lit((c) => poly('6,24 18,24 32,11 32,53 18,40 6,40', c), '#ffffff', '#dbe3ec') + stroke('M40 24 C44 28 44 36 40 40 M46 17 C54 25 54 39 46 47', '#ffffff', 4),
   mute: lit((c) => poly('6,24 18,24 32,11 32,53 18,40 6,40', c), '#ffffff', '#dbe3ec') + stroke('M41 25 L55 39 M55 25 L41 39', '#ffffff', 5),
   book:
@@ -308,6 +309,7 @@ export const EMOJI_ICON: Record<string, string> = {
   '🙂': 'player',
   '🗼': 'tower',
   '🔎': 'search',
+  '🎯': 'target',
   '🔊': 'sound',
   '🔇': 'mute',
   '📖': 'book',

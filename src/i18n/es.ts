@@ -23,6 +23,7 @@ export const es: Record<string, string> = {
   'hud.starsLabel': 'Estrellas',
   'hud.rating': 'Rating',
   'hud.income': '+{n} ★/turno',
+  'hud.recenter': 'Centrar',
   'hud.endTurn': 'Fin de turno',
   'hud.tech': 'Tecnologías',
   'hud.menu': 'Menú',

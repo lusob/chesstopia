@@ -32,6 +32,10 @@ export class MapView {
   private size = 0;
   private climate: Climate[] = [];
   onTileTap: (x: number, y: number) => void = () => {};
+  /** Avisa cuando el mapa queda fuera de la vista (o vuelve a verse). */
+  onLostChange: (lost: boolean) => void = () => {};
+  private lost = false;
+  private interactive = true;
 
   static async create(parent: HTMLElement): Promise<MapView> {
     const v = new MapView();
@@ -56,12 +60,22 @@ export class MapView {
     // Iconos que se dibujan en el mapa (insignias de pueblos, corona de capital)
     await Promise.all(['lock', 'crown', ...TECHS.map((t) => EMOJI_ICON[t.icon])].map((n) => loadIconTexture(n)));
     let time = 0;
+    let lostTick = 0;
     v.app.ticker.add((tk) => {
       time += tk.deltaMS / 1000;
       v.waves.forEach((w, i) => (w.alpha = 0.35 + 0.35 * Math.sin(time * 1.6 + i * 1.3)));
       v.selection.alpha = 0.65 + 0.35 * Math.sin(time * 5);
       v.targets.alpha = 0.8 + 0.2 * Math.sin(time * 4);
       for (const c of v.objLayer.children) if (c.label === 'unit') c.pivot.y = Math.abs(Math.sin(time * 2.2 + c.x * 0.01)) * 3;
+      // ¿Se ha perdido el mapa de vista? (se comprueba unas 4 veces por segundo)
+      if (v.interactive && (lostTick += tk.deltaMS) > 250) {
+        lostTick = 0;
+        const lost = v.isLost();
+        if (lost !== v.lost) {
+          v.lost = lost;
+          v.onLostChange(lost);
+        }
+      }
     });
     return v;
   }
@@ -69,6 +83,7 @@ export class MapView {
   /** Portada: mundo de muestra sin etiquetas ni interacción, con la cámara a la deriva. */
   startDrift(zoom: number) {
     this.labelLayer.visible = false;
+    this.interactive = false;
     this.app.canvas.style.pointerEvents = 'none';
     this.setZoom(zoom);
     const c = toScreen(this.size / 2, this.size / 2);
@@ -554,6 +569,23 @@ export class MapView {
       },
       ease.inOutCubic,
     );
+  }
+
+  /**
+   * El mapa está «perdido» si se ve muy poco de él: el centro de la pantalla cae fuera del
+   * mapa o el mapa ocupa menos de una quinta parte de la pantalla.
+   */
+  isLost(): boolean {
+    if (!this.size) return false;
+    const W = this.app.screen.width;
+    const H = this.app.screen.height;
+    const c = fromScreen((W / 2 - this.world.x) / this.zoom, (H / 2 - this.world.y) / this.zoom);
+    const m = 1.5;
+    if (c.x < -m || c.y < -m || c.x > this.size - 1 + m || c.y > this.size - 1 + m) return true;
+    const b = this.terrainLayer.getBounds();
+    const ix = Math.max(0, Math.min(W, b.maxX) - Math.max(0, b.minX));
+    const iy = Math.max(0, Math.min(H, b.maxY) - Math.max(0, b.minY));
+    return (ix * iy) / (W * H) < 0.2;
   }
 
   centerOn(x: number, y: number) {
