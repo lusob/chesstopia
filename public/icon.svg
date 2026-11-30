@@ -22,22 +22,24 @@
 <path d="M118 394 L136 340 L154 394 Z" fill="#3f8a2a"/><path d="M118 394 L136 340 L154 394 Z" fill="#5aa83c" clip-path="url(#L)"/>
 <path d="M376 400 L394 350 L412 400 Z" fill="#3f8a2a"/><path d="M376 400 L394 350 L412 400 Z" fill="#5aa83c" clip-path="url(#L)"/>
 <ellipse cx="256" cy="420" rx="96" ry="22" fill="#000" opacity=".2"/>
-<!-- rey dorado low-poly -->
-<path d="M160 420 L352 420 L340 388 L172 388 Z" fill="#c98d12"/><path d="M160 420 L352 420 L340 388 L172 388 Z" fill="#f8c94a" clip-path="url(#L)"/>
-<path d="M184 388 L328 388 L316 366 L196 366 Z" fill="#dca21f"/><path d="M184 388 L328 388 L316 366 L196 366 Z" fill="#ffd866" clip-path="url(#L)"/>
-<path d="M204 366 L308 366 L290 236 L222 236 Z" fill="#dca21f"/><path d="M204 366 L308 366 L290 236 L222 236 Z" fill="#f8c94a" clip-path="url(#L)"/>
-<path d="M192 236 L320 236 L330 216 L182 216 Z" fill="#d0961a"/><path d="M192 236 L320 236 L330 216 L182 216 Z" fill="#ffd866" clip-path="url(#L)"/>
-<path d="M188 216 L324 216 L304 150 L256 136 L208 150 Z" fill="#dca21f"/><path d="M188 216 L324 216 L304 150 L256 136 L208 150 Z" fill="#f8c94a" clip-path="url(#L)"/>
-<path d="M240 136 L272 136 L272 100 L240 100 Z" fill="#dca21f"/><path d="M240 136 L272 136 L272 100 L240 100 Z" fill="#ffd866" clip-path="url(#L)"/>
-<path d="M222 112 L290 112 L290 84 L222 84 Z" fill="#dca21f"/><path d="M222 112 L290 112 L290 84 L222 84 Z" fill="#ffd866" clip-path="url(#L)"/>
-<path d="M240 84 L272 84 L272 54 L240 54 Z" fill="#dca21f"/><path d="M240 84 L272 84 L272 54 L240 54 Z" fill="#ffd866" clip-path="url(#L)"/>
-<!-- facetas y brillo -->
-<polygon points="222,236 238,236 232,366 214,366" fill="#fff" opacity=".35"/>
-<polygon points="208,150 256,136 236,216 194,216" fill="#fff" opacity=".22"/>
-<rect x="244" y="58" width="10" height="22" fill="#fff" opacity=".55"/>
-<circle cx="256" cy="186" r="15" fill="#e53e3e"/>
-<circle cx="251" cy="181" r="5" fill="#ff9a9a"/>
-<circle cx="214" cy="404" r="8" fill="#4b9be6"/><circle cx="298" cy="404" r="8" fill="#48bb78"/>
+<!-- caballo dorado low-poly -->
+<path d="M150 424 L362 424 L348 390 L164 390 Z" fill="#c98d12"/><path d="M150 424 L362 424 L348 390 L164 390 Z" fill="#f8c94a" clip-path="url(#L)"/>
+<path d="M172 390 L340 390 L330 368 L182 368 Z" fill="#dca21f"/><path d="M172 390 L340 390 L330 368 L182 368 Z" fill="#ffd866" clip-path="url(#L)"/>
+<polygon points="174.3,374.5 367.8,374.5 367.8,284.2 346.3,198.2 320.5,138.0 294.7,90.7 277.5,52.0 256.0,90.7 221.6,103.6 170.0,155.2 127.0,215.4 135.6,254.1 187.2,262.7 230.2,232.6 251.7,249.8 200.1,318.6" fill="#f3bc35"/>
+<polygon points="174.3,374.5 268.9,374.5 251.7,292.8 200.1,318.6" fill="#ffd866"/>
+<polygon points="200.1,318.6 251.7,249.8 268.9,310.0 251.7,374.5 174.3,374.5" fill="#fbd257"/>
+<polygon points="268.9,310.0 251.7,249.8 230.2,232.6 286.1,198.2 311.9,284.2 303.3,374.5 251.7,374.5" fill="#e9ad26"/>
+<polygon points="303.3,374.5 311.9,284.2 286.1,198.2 320.5,138.0 346.3,198.2 367.8,284.2 367.8,374.5" fill="#cf9216"/>
+<polygon points="230.2,232.6 187.2,262.7 135.6,254.1 127.0,215.4 182.9,215.4" fill="#e9ad26"/>
+<polygon points="127.0,215.4 170.0,155.2 221.6,103.6 195.8,181.0 182.9,215.4" fill="#ffe08a"/>
+<polygon points="221.6,103.6 256.0,90.7 277.5,52.0 286.1,120.8 243.1,155.2 195.8,181.0" fill="#ffd866"/>
+<polygon points="195.8,181.0 243.1,155.2 286.1,120.8 286.1,198.2 230.2,232.6 182.9,215.4" fill="#f8c94a"/>
+<polygon points="277.5,52.0 294.7,90.7 320.5,138.0 346.3,198.2 367.8,284.2 337.7,284.2 316.2,198.2 290.4,142.3 286.1,120.8" fill="#e53e3e"/>
+<polygon points="277.5,52.0 294.7,90.7 320.5,138.0 303.3,133.7 290.4,99.3" fill="#ff7a7a"/>
+<polygon points="337.7,284.2 367.8,284.2 346.3,198.2 316.2,198.2" fill="#b52a2a"/>
+<polygon points="217.3,133.7 247.4,138.0 234.5,168.1 208.7,159.5" fill="#3a2a10"/>
+<circle cx="228.1" cy="146.6" r="4" fill="#fff"/>
+<polygon points="139.9,232.6 157.1,228.3 152.8,241.2" fill="#7a5410"/>
 </g>
 </g>
 </svg>

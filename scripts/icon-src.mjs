@@ -1,6 +1,10 @@
 // Genera el icono de la app (SVG) en dos variantes: redondeado («any») y a sangre («maskable»).
 // Rey dorado low-poly sobre una islita isométrica en el mar, con la misma luz que el mapa.
 export function appIconSvg({ rounded = true } = {}) {
+  // Coordenadas del caballo en el espacio 0–100 de las piezas, ampliadas al icono
+  const tx = (x) => (256 + (x - 47) * 4.3).toFixed(1);
+  const ty = (y) => (52 + (y - 6) * 4.3).toFixed(1);
+  const K = (pts, fill) => `<polygon points="${pts.split(' ').map((p) => { const [x, y] = p.split(',').map(Number); return `${tx(x)},${ty(y)}`; }).join(' ')}" fill="${fill}"/>`;
   const L = (d, light, dark) => `<path d="${d}" fill="${dark}"/><path d="${d}" fill="${light}" clip-path="url(#L)"/>`;
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 512 512">
 <defs>
@@ -26,22 +30,24 @@ export function appIconSvg({ rounded = true } = {}) {
 ${L('M118 394 L136 340 L154 394 Z', '#5aa83c', '#3f8a2a')}
 ${L('M376 400 L394 350 L412 400 Z', '#5aa83c', '#3f8a2a')}
 <ellipse cx="256" cy="420" rx="96" ry="22" fill="#000" opacity=".2"/>
-<!-- rey dorado low-poly -->
-${L('M160 420 L352 420 L340 388 L172 388 Z', '#f8c94a', '#c98d12')}
-${L('M184 388 L328 388 L316 366 L196 366 Z', '#ffd866', '#dca21f')}
-${L('M204 366 L308 366 L290 236 L222 236 Z', '#f8c94a', '#dca21f')}
-${L('M192 236 L320 236 L330 216 L182 216 Z', '#ffd866', '#d0961a')}
-${L('M188 216 L324 216 L304 150 L256 136 L208 150 Z', '#f8c94a', '#dca21f')}
-${L('M240 136 L272 136 L272 100 L240 100 Z', '#ffd866', '#dca21f')}
-${L('M222 112 L290 112 L290 84 L222 84 Z', '#ffd866', '#dca21f')}
-${L('M240 84 L272 84 L272 54 L240 54 Z', '#ffd866', '#dca21f')}
-<!-- facetas y brillo -->
-<polygon points="222,236 238,236 232,366 214,366" fill="#fff" opacity=".35"/>
-<polygon points="208,150 256,136 236,216 194,216" fill="#fff" opacity=".22"/>
-<rect x="244" y="58" width="10" height="22" fill="#fff" opacity=".55"/>
-<circle cx="256" cy="186" r="15" fill="#e53e3e"/>
-<circle cx="251" cy="181" r="5" fill="#ff9a9a"/>
-<circle cx="214" cy="404" r="8" fill="#4b9be6"/><circle cx="298" cy="404" r="8" fill="#48bb78"/>
+<!-- caballo dorado low-poly -->
+${L('M150 424 L362 424 L348 390 L164 390 Z', '#f8c94a', '#c98d12')}
+${L('M172 390 L340 390 L330 368 L182 368 Z', '#ffd866', '#dca21f')}
+${K('28,81 73,81 73,60 68,40 62,26 56,15 52,6 47,15 39,18 27,30 17,44 19,53 31,55 41,48 46,52 34,68', '#f3bc35')}
+${K('28,81 50,81 46,62 34,68', '#ffd866')}
+${K('34,68 46,52 50,66 46,81 28,81', '#fbd257')}
+${K('50,66 46,52 41,48 54,40 60,60 58,81 46,81', '#e9ad26')}
+${K('58,81 60,60 54,40 62,26 68,40 73,60 73,81', '#cf9216')}
+${K('41,48 31,55 19,53 17,44 30,44', '#e9ad26')}
+${K('17,44 27,30 39,18 33,36 30,44', '#ffe08a')}
+${K('39,18 47,15 52,6 54,22 44,30 33,36', '#ffd866')}
+${K('33,36 44,30 54,22 54,40 41,48 30,44', '#f8c94a')}
+${K('52,6 56,15 62,26 68,40 73,60 66,60 61,40 55,27 54,22', '#e53e3e')}
+${K('52,6 56,15 62,26 58,25 55,17', '#ff7a7a')}
+${K('66,60 73,60 68,40 61,40', '#b52a2a')}
+${K('38,25 45,26 42,33 36,31', '#3a2a10')}
+<circle cx="${tx(40.5)}" cy="${ty(28)}" r="4" fill="#fff"/>
+${K('20,48 24,47 23,50', '#7a5410')}
 </g>
 </g>
 </svg>`;
