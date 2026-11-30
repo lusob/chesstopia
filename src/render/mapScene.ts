@@ -64,6 +64,28 @@ export class MapView {
     return v;
   }
 
+  /** Portada: mundo de muestra sin etiquetas ni interacción, con la cámara a la deriva. */
+  startDrift(zoom: number) {
+    this.labelLayer.visible = false;
+    this.app.canvas.style.pointerEvents = 'none';
+    this.setZoom(zoom);
+    const c = toScreen(this.size / 2, this.size / 2);
+    let t = 0;
+    this.app.ticker.add((tk) => {
+      t += tk.deltaMS / 1000;
+      const W = this.app.screen.width;
+      const H = this.app.screen.height;
+      const ox = Math.sin(t * 0.05) * 220;
+      const oy = Math.sin(t * 0.037 + 1) * 90;
+      this.world.x = W / 2 - (c.x + ox) * this.zoom;
+      this.world.y = H * 0.52 - (c.y + oy) * this.zoom;
+    });
+  }
+
+  destroy() {
+    this.app.destroy(true, { children: true });
+  }
+
   /** Pausa el render mientras otra escena tapa el mapa (ahorra batería y CPU). */
   setPaused(p: boolean) {
     if (p) this.app.stop();

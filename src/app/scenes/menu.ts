@@ -1,13 +1,15 @@
 // Portada / menú principal.
 import { setRich } from '../../assets/icons';
-import { store } from '../../state/store';
+import { newGameState, store, type GameState } from '../../state/store';
+import { generateWorld } from '../../world/mapgen';
+import * as W from '../../world/world';
+import { rivalTurn } from '../../world/rivals';
+import { MapView } from '../../render/mapScene';
 import { deleteSave, exportSave, importSave } from '../../state/save';
 import { getLang, setLang, t } from '../../i18n';
 import { button, confirmDialog, h, toast } from '../../ui/dialogs';
 import { setSoundEnabled, sfx } from '../../ui/sounds';
-import { coverSvg } from '../../assets/cover';
 import { TRIBES } from '../../progression/rivals';
-import { playerCities } from '../../world/world';
 import { pop, push } from '../router';
 import { openStats } from './stats';
 
@@ -56,70 +58,64 @@ export function openMenu(a: MenuActions) {
     h('span', { class: 'w2' }, 'Topia'),
   );
 
-  const saveCard = s
+  const roundBtn = (icon: string, label: string, onClick: () => void, cls = '') =>
+    h('button', { class: `round-btn ${cls}`, onclick: () => (sfx('click'), onClick()) }, h('span', { class: 'disc' }, icon), h('span', { class: 'lbl' }, label));
+
+  const newGameBtn = button(
+    `✨ ${t('menu.new')}`,
+    async () => {
+      if (has && !(await confirmDialog(t('menu.newConfirm')))) return;
+      deleteSave();
+      pop();
+      a.newGame();
+    },
+    has ? 'btn big new-game secondary' : 'btn primary big new-game play-btn',
+  );
+
+  // Botón principal: continuar (con un resumen de la partida) o empezar
+  const actions = h(
+    'div',
+    { class: 'cover-actions' },
+    s
+      ? (() => {
+          const b = button('', () => (pop(), a.continueGame()), 'btn primary big continue-game play-btn');
+          b.append(
+            h('span', {}, `▶ ${t('menu.continue')}`),
+            h('small', {}, `${t('hud.turnLabel')} ${s.turn}   🏘 ${W.playerCities(s).length}   👑 ${s.battlesWon.length}/${TRIBES.length}   ★ ${s.stars}`),
+          );
+          return b;
+        })()
+      : null,
+    newGameBtn,
+  );
+
+  const rounds = has
     ? h(
         'div',
-        { class: 'save-card' },
-        h('div', { class: 'save-title' }, t('cover.inProgress')),
-        h(
-          'div',
-          { class: 'save-stats' },
-          h('span', {}, h('small', {}, t('hud.turnLabel')), h('b', {}, String(s.turn))),
-          h('span', {}, h('small', {}, t('hud.starsLabel')), h('b', {}, `★ ${s.stars}`)),
-          h('span', {}, h('small', {}, t('cover.cities')), h('b', {}, String(playerCities(s).length))),
-          h('span', {}, h('small', {}, t('hud.rating')), h('b', {}, String(s.rating.r))),
-          h('span', {}, h('small', {}, t('cover.capitals')), h('b', {}, `${s.battlesWon.length}/${TRIBES.length}`)),
-        ),
-        button(`▶  ${t('menu.continue')}`, () => (pop(), a.continueGame()), 'btn primary big continue-game'),
+        { class: 'cover-rounds' },
+        roundBtn('🔥', t('menu.daily'), () => (pop(), a.continueGame(), a.daily()), 'daily'),
+        store.s.campaignWon ? roundBtn('♾', t('menu.infinite'), () => (pop(), a.continueGame(), a.infinite())) : null,
+        roundBtn('📊', t('menu.stats'), () => openStats()),
       )
     : null;
 
   const tribes = h(
     'div',
-    { class: 'tribes' },
+    { class: 'cover-tribes' },
     h('div', { class: 'tribes-title' }, t('cover.tribes', { n: TRIBES.length })),
     h(
       'div',
       { class: 'tribe-row' },
-      ...TRIBES.map((tr) =>
-        h('div', { class: 'tribe', style: `--c:${tr.colorCss}`, title: `${t(tr.key)} · ELO ${tr.elo}` }, h('span', { class: 'face' }, tr.bossIcon), h('small', {}, String(tr.elo))),
-      ),
+      ...TRIBES.map((tr, i) => h('div', { class: 'tribe', style: `--c:${tr.colorCss};--i:${i}`, title: `${t(tr.key)} · ELO ${tr.elo}` }, h('span', { class: 'face' }, tr.bossIcon), h('small', {}, String(tr.elo)))),
     ),
   );
 
-  const features = h(
-    'ul',
-    { class: 'features' },
-    h('li', {}, h('b', {}, '🧩 '), t('cover.f1')),
-    h('li', {}, h('b', {}, '🧠 '), t('cover.f2')),
-    h('li', {}, h('b', {}, '⚔ '), t('cover.f3')),
-  );
-
-  const panel = h(
-    'div',
-    { class: 'cover-panel' },
-    saveCard,
-    button(`✨  ${t('menu.new')}`, async () => {
-      if (has && !(await confirmDialog(t('menu.newConfirm')))) return;
-      deleteSave();
-      pop();
-      a.newGame();
-    }, has ? 'btn big new-game' : 'btn primary big new-game'),
-    has
-      ? h(
-          'div',
-          { class: 'row' },
-          button(`🔥 ${t('menu.daily')}`, () => (pop(), a.continueGame(), a.daily()), 'btn'),
-          store.s.campaignWon ? button(`♾ ${t('menu.infinite')}`, () => (pop(), a.continueGame(), a.infinite()), 'btn') : button(`📊 ${t('menu.stats')}`, () => openStats(), 'btn'),
-        )
-      : features,
-    tribes,
-  );
-
+  const world = h('div', { class: 'cover-world' });
   const el = h(
     'div',
     { class: 'cover' },
-    h('div', { class: 'sky' }, h('div', { class: 'sun' }), h('div', { class: 'cloud c1' }), h('div', { class: 'cloud c2' }), h('div', { class: 'cloud c3' })),
+    world,
+    h('div', { class: 'cover-shade' }),
     h(
       'div',
       { class: 'cover-top' },
@@ -129,14 +125,63 @@ export function openMenu(a: MenuActions) {
       has ? soundBtn : null,
       h('button', { class: 'icon-disc lang-btn', 'aria-label': t('menu.lang'), title: t('menu.lang'), onclick: () => (setLang(getLang() === 'es' ? 'en' : 'es', true), location.reload()) }, getLang() === 'es' ? 'EN' : 'ES'),
     ),
-    h(
-      'div',
-      { class: 'cover-main' },
-      h('div', { class: 'cover-hero' }, logo, h('p', { class: 'tagline' }, t('app.tagline')), h('div', { class: 'art', html: coverSvg() })),
-      panel,
-    ),
+    h('div', { class: 'cover-logo' }, logo, h('p', { class: 'tagline' }, t('app.tagline'))),
+    h('div', { class: 'cover-spacer' }),
+    actions,
+    rounds,
+    tribes,
     h('footer', { class: 'cover-foot' }, t('cover.credits', { v: __APP_VERSION__ })),
     file,
   );
-  push({ el });
+  // El mundo de fondo se monta cuando la portada ya está en pantalla
+  let view: MapView | null = null;
+  let gone = false;
+  void showcaseWorld(world).then((v) => {
+    if (gone) return v?.destroy();
+    view = v;
+  });
+  push({ el, destroy: () => ((gone = true), view?.destroy()) });
+}
+
+/** Un mundo de muestra ya avanzado (todas las tribus, ciudades crecidas, unidades) para la portada. */
+function showcaseState(): GameState {
+  const st = newGameState(generateWorld(424242));
+  st.revealed = st.world.terrain.map((_, i) => i);
+  for (let i = 0; i < 26; i++) {
+    W.endTurn(st);
+    rivalTurn(st);
+  }
+  st.threat = null;
+  // Tu tribu también ha crecido: algunos pueblos cercanos y la capital mejorada
+  const cap = W.playerCapital(st);
+  const near = st.world.cities.filter((c) => c.owner === null).sort((a, b) => Math.hypot(a.x - cap.x, a.y - cap.y) - Math.hypot(b.x - cap.x, b.y - cap.y));
+  near.slice(0, 3).forEach((c, i) => {
+    W.captureVillage(st, c.id);
+    c.level = 1 + (i % 3);
+  });
+  cap.level = 4;
+  const spots = [
+    [1, 1],
+    [-1, 2],
+    [2, -1],
+  ];
+  (['knight', 'rook', 'queen'] as const).forEach((type, i) => {
+    const x = cap.x + spots[i][0];
+    const y = cap.y + spots[i][1];
+    if (W.inBounds(st, x, y) && W.terrainAt(st, x, y) !== 'water' && !W.cityAt(st, x, y)) st.units.push({ id: 100 + i, type, x, y, moved: false });
+  });
+  return st;
+}
+
+async function showcaseWorld(host: HTMLElement): Promise<MapView | null> {
+  try {
+    await new Promise((r) => setTimeout(r, 60));
+    const v = await MapView.create(host);
+    v.build(showcaseState());
+    v.startDrift(Math.max(0.75, Math.min(1.25, window.innerWidth / 1100)));
+    requestAnimationFrame(() => host.classList.add('ready'));
+    return v;
+  } catch {
+    return null; // sin WebGL: queda el fondo degradado
+  }
 }
