@@ -29,10 +29,10 @@ function miniBoard(themeId: string, pieces: [PieceType, 'w' | 'b', number][], se
   const prev = pieceSetId();
   setPieceSet(setId);
   const cells: HTMLElement[] = [];
-  for (let i = 0; i < 16; i++) cells.push(h('div', { class: `sq ${((i % 4) + Math.floor(i / 4)) % 2 ? 'dark' : 'light'}` }));
+  for (let i = 0; i < 16; i++) cells.push(h('div', { class: `sq ${((i % 4) + Math.floor(i / 4)) % 2 ? 'dark' : 'light'} v${(i * 7) % 3}` }));
   const imgs = pieces.map(([p, c, cell]) => h('img', { src: pieceDataUrl(p, c, c === 'w' ? PLAYER_COLOR_CSS : '#e53e3e'), alt: '', style: `left:${(cell % 4) * 25}%;top:${Math.floor(cell / 4) * 25}%` }));
   setPieceSet(prev);
-  return h('div', { class: 'mini-board', style: boardStyle(themeId) }, h('div', { class: 'mb-squares' }, ...cells), ...imgs);
+  return h('div', { class: 'mini-board', style: boardStyle(themeId, 96, 2) }, h('div', { class: 'mb-squares' }, ...cells), ...imgs);
 }
 
 /** Vista previa de una celebración: piezas de confeti cayendo con sus colores y formas. */

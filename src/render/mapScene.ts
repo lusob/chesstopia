@@ -44,6 +44,8 @@ export class MapView {
       autoDensity: true,
       preference: 'webgl',
     });
+    // El mapa no necesita 60 fps: ahorra batería en tablets y móviles
+    v.app.ticker.maxFPS = 40;
     parent.append(v.app.canvas);
     v.app.canvas.classList.add('map-canvas');
     v.world.addChild(v.terrainLayer, v.waveLayer, v.territory, v.markLayer, v.objLayer, v.targets, v.labelLayer);

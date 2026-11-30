@@ -1,4 +1,5 @@
 // Cosméticos de la tienda (se compran con 💎): tableros temáticos, juegos de piezas y celebraciones.
+import { KEEP_OVERLAY, squareTexture } from '../chess/textures';
 export type Rarity = 'common' | 'rare' | 'epic' | 'legendary';
 export const RARITY_COLOR: Record<Rarity, string> = { common: '#7f8ea0', rare: '#3b8fe0', epic: '#9f5ee8', legendary: '#f0a030' };
 
@@ -83,20 +84,25 @@ export function patternBg(p: Pattern, dark: boolean): string {
   }
 }
 
-/** Variables CSS de un tablero (para el tablero y para las miniaturas de la tienda). */
-export function boardVars(id: string): Record<string, string> {
+/**
+ * Variables CSS de un tablero: colores, marco y la textura de cada variante de casilla
+ * (--l0..--l2 claras, --d0..--d2 oscuras). `size` y `variants` bajan para las miniaturas.
+ */
+export function boardVars(id: string, size = 160, variants = 3): Record<string, string> {
   const t = BOARD_THEMES[id] ?? BOARD_THEMES[DEFAULT_BOARD];
-  return {
-    '--light': t.light,
-    '--dark': t.dark,
-    '--edge': t.edge,
-    '--edge2': t.edge2,
-    '--light-bg': `${patternBg(t.pattern, false)} center/100% 100%, ${t.light}`,
-    '--dark-bg': `${patternBg(t.pattern, true)} center/100% 100%, ${t.dark}`,
-  };
+  const out: Record<string, string> = { '--light': t.light, '--dark': t.dark, '--edge': t.edge, '--edge2': t.edge2 };
+  for (let v = 0; v < 3; v++) {
+    const vv = Math.min(v, variants - 1);
+    for (const dark of [false, true]) {
+      const tex = `url("${squareTexture(t.pattern, dark ? t.dark : t.light, dark, vv, size)}") center/cover`;
+      const over = KEEP_OVERLAY[t.pattern] ? `${patternBg(t.pattern, dark)} center/100% 100%, ` : '';
+      out[`--${dark ? 'd' : 'l'}${v}`] = `${over}${tex}, ${dark ? t.dark : t.light}`;
+    }
+  }
+  return out;
 }
-export const boardStyle = (id: string) =>
-  Object.entries(boardVars(id))
+export const boardStyle = (id: string, size?: number, variants?: number) =>
+  Object.entries(boardVars(id, size, variants))
     .map(([k, v]) => `${k}:${v}`)
     .join(';');
 
@@ -106,19 +112,21 @@ export interface PieceSide {
   dark: string;
   stroke: string;
 }
+export type Finish = 'matte' | 'gloss' | 'metal' | 'glass';
 export interface PieceSet {
   w: PieceSide;
   b: PieceSide;
   cost: number;
   rarity: Rarity;
+  finish: Finish;
 }
 export const PIECE_SETS: Record<string, PieceSet> = {
-  classic: { w: { light: '#fffdf7', dark: '#d9dfe6', stroke: '#2a3140' }, b: { light: '#46505f', dark: '#262c36', stroke: '#11151b' }, cost: 0, rarity: 'common' },
-  wood: { w: { light: '#f5dcaa', dark: '#d6ad6d', stroke: '#5a3a1d' }, b: { light: '#8a5a33', dark: '#5e3a1e', stroke: '#2e1b0c' }, cost: 5, rarity: 'rare' },
-  ice: { w: { light: '#f0fbff', dark: '#b6e3f5', stroke: '#2f6f99' }, b: { light: '#2f6497', dark: '#1b3c5e', stroke: '#0a1a2b' }, cost: 7, rarity: 'rare' },
-  jewel: { w: { light: '#e3f7ff', dark: '#9fd8f2', stroke: '#1e5f86' }, b: { light: '#c2304b', dark: '#82172d', stroke: '#3d0812' }, cost: 9, rarity: 'epic' },
-  candy: { w: { light: '#ffe6f2', dark: '#ffb0d4', stroke: '#a3416e' }, b: { light: '#7a4a2e', dark: '#55311b', stroke: '#2a160b' }, cost: 10, rarity: 'epic' },
-  gold: { w: { light: '#ffe38f', dark: '#e0a526', stroke: '#7a4d05' }, b: { light: '#4b4266', dark: '#2a2240', stroke: '#e8b53a' }, cost: 15, rarity: 'legendary' },
+  classic: { w: { light: '#fffdf7', dark: '#d9dfe6', stroke: '#2a3140' }, b: { light: '#46505f', dark: '#262c36', stroke: '#11151b' }, cost: 0, rarity: 'common', finish: 'gloss' },
+  wood: { w: { light: '#f5dcaa', dark: '#d6ad6d', stroke: '#5a3a1d' }, b: { light: '#8a5a33', dark: '#5e3a1e', stroke: '#2e1b0c' }, cost: 5, rarity: 'rare', finish: 'matte' },
+  ice: { w: { light: '#f0fbff', dark: '#b6e3f5', stroke: '#2f6f99' }, b: { light: '#2f6497', dark: '#1b3c5e', stroke: '#0a1a2b' }, cost: 7, rarity: 'rare', finish: 'glass' },
+  jewel: { w: { light: '#e3f7ff', dark: '#9fd8f2', stroke: '#1e5f86' }, b: { light: '#c2304b', dark: '#82172d', stroke: '#3d0812' }, cost: 9, rarity: 'epic', finish: 'glass' },
+  candy: { w: { light: '#ffe6f2', dark: '#ffb0d4', stroke: '#a3416e' }, b: { light: '#7a4a2e', dark: '#55311b', stroke: '#2a160b' }, cost: 10, rarity: 'epic', finish: 'gloss' },
+  gold: { w: { light: '#ffe38f', dark: '#e0a526', stroke: '#7a4d05' }, b: { light: '#4b4266', dark: '#2a2240', stroke: '#e8b53a' }, cost: 15, rarity: 'legendary', finish: 'metal' },
 };
 export const DEFAULT_PIECES = 'classic';
 let currentSet = DEFAULT_PIECES;

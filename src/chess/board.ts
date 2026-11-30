@@ -103,7 +103,8 @@ export class Board {
       const r = Number(name[1]);
       const el = d as HTMLDivElement;
       el.dataset.square = name;
-      el.className = `sq ${(f + r) % 2 === 0 ? 'light' : 'dark'}`;
+      // Variante de textura (determinista por casilla) para que no se repitan
+      el.className = `sq ${(f + r) % 2 === 0 ? 'light' : 'dark'} v${(f * 5 + r * 3 + f * r) % 3}`;
       el.innerHTML = '';
       const col = i % 8;
       const row = Math.floor(i / 8);

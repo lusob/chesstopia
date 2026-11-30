@@ -24,22 +24,42 @@ function darken(hex: string, f: number): string {
   return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
 }
 
+function lighten(hex: string, f: number): string {
+  const n = parseInt(hex.slice(1), 16);
+  const c = (v: number) => Math.min(255, Math.round(v + (255 - v) * f)).toString(16).padStart(2, '0');
+  return `#${c((n >> 16) & 255)}${c((n >> 8) & 255)}${c(n & 255)}`;
+}
+
+/** Degradado horizontal (luz desde la izquierda) según el acabado del juego de piezas. */
+function bodyStops(light: string, dark: string, finish: string): string {
+  const st = (o: number, c: string) => `<stop offset="${o}" stop-color="${c}"/>`;
+  if (finish === 'metal')
+    return st(0, darken(light, 0.92)) + st(0.22, lighten(light, 0.55)) + st(0.38, light) + st(0.58, dark) + st(0.78, light) + st(1, darken(dark, 0.8));
+  return st(0, lighten(light, 0.25)) + st(0.4, light) + st(0.62, dark) + st(1, darken(dark, 0.82));
+}
+
 export function pieceSvg(type: PieceType, color: 'w' | 'b', accent: string = DEFAULT_ACCENT[color], flag?: string): string {
-  const side = pieceSet()[color];
-  const { light, dark, stroke } = side;
+  const set = pieceSet();
+  const { light, dark, stroke } = set[color];
+  const finish = set.finish;
   const id = `g${type}${color}`;
   const aid = `a${type}${color}`;
+  const sid = `s${type}${color}`;
+  const shine = finish === 'matte' ? 0.18 : finish === 'glass' ? 0.6 : 0.42;
   const flagSvg = flag
     ? `<line x1="80" y1="58" x2="80" y2="20" stroke="#2d3748" stroke-width="3"/><polygon points="80,20 97,26 80,33" fill="${flag}" stroke="#1a202c" stroke-width="1.5"/>`
     : '';
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 100 100">
 <defs>
-<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0"><stop offset="0.55" stop-color="${light}"/><stop offset="0.55" stop-color="${dark}"/></linearGradient>
-<linearGradient id="${aid}" x1="0" x2="1" y1="0" y2="0"><stop offset="0.55" stop-color="${accent}"/><stop offset="0.55" stop-color="${darken(accent, 0.72)}"/></linearGradient>
+<linearGradient id="${id}" x1="0" x2="1" y1="0" y2="0">${bodyStops(light, dark, finish)}</linearGradient>
+<linearGradient id="${aid}" x1="0" x2="1" y1="0" y2="0"><stop offset="0" stop-color="${lighten(accent, 0.2)}"/><stop offset="0.45" stop-color="${accent}"/><stop offset="0.65" stop-color="${darken(accent, 0.75)}"/><stop offset="1" stop-color="${darken(accent, 0.6)}"/></linearGradient>
+<linearGradient id="${sid}" x1="0" x2="0.35" y1="0" y2="1"><stop offset="0" stop-color="#fff" stop-opacity="${shine}"/><stop offset="0.42" stop-color="#fff" stop-opacity="0"/></linearGradient>
+<radialGradient id="sh${id}"><stop offset="0" stop-color="#000" stop-opacity=".32"/><stop offset="1" stop-color="#000" stop-opacity="0"/></radialGradient>
 </defs>
-<ellipse cx="50" cy="94" rx="32" ry="5" fill="#000" opacity=".18"/>
-<g fill="url(#${id})" stroke="${stroke}" stroke-width="2.8" stroke-linejoin="round">${BASE}${PIECE_SHAPES[type]}</g>
-<style>.acc{fill:url(#${aid})}.cut{stroke:${color === 'w' ? '#2a3140' : '#cbd5e0'};stroke-width:3}.eye{fill:${color === 'w' ? '#2a3140' : '#e2e8f0'};stroke:none}</style>
+<ellipse cx="50" cy="93" rx="36" ry="7" fill="url(#sh${id})"/>
+<g fill="url(#${id})" stroke="${stroke}" stroke-width="2.6" stroke-linejoin="round"${finish === 'glass' ? ' fill-opacity=".92"' : ''}>${BASE}${PIECE_SHAPES[type]}</g>
+<g class="shine">${BASE}${PIECE_SHAPES[type]}</g>
+<style>.acc{fill:url(#${aid})}.cut{stroke:${color === 'w' ? stroke : '#cbd5e0'};stroke-width:3}.eye{fill:${color === 'w' ? stroke : '#e2e8f0'};stroke:none}.shine *{fill:url(#${sid})!important;stroke:none!important}.shine .eye,.shine .cut{display:none}</style>
 ${flagSvg}</svg>`;
 }
 
