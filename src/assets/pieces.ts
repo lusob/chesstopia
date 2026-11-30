@@ -2,6 +2,8 @@
 // Se usan en el tablero y como "unidades" en el mapa.
 export type PieceType = 'p' | 'n' | 'b' | 'r' | 'q' | 'k';
 
+import { pieceSet } from '../progression/cosmetics';
+
 // La base va aparte para pintarla con el color de la tribu
 const BASE = '<polygon class="acc" points="19,93 81,93 77,80 23,80"/>';
 
@@ -23,9 +25,8 @@ function darken(hex: string, f: number): string {
 }
 
 export function pieceSvg(type: PieceType, color: 'w' | 'b', accent: string = DEFAULT_ACCENT[color], flag?: string): string {
-  const light = color === 'w' ? '#fffdf7' : '#46505f';
-  const dark = color === 'w' ? '#d9dfe6' : '#262c36';
-  const stroke = color === 'w' ? '#2a3140' : '#11151b';
+  const side = pieceSet()[color];
+  const { light, dark, stroke } = side;
   const id = `g${type}${color}`;
   const aid = `a${type}${color}`;
   const flagSvg = flag

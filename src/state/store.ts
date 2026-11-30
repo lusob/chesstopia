@@ -57,6 +57,10 @@ export interface GameState {
   campaignWon: boolean;
   boardTheme: string;
   ownedBoardThemes: string[];
+  pieceSet: string;
+  ownedPieceSets: string[];
+  victoryFx: string;
+  ownedFx: string[];
   sound: boolean;
 }
 
@@ -88,6 +92,10 @@ export function newGameState(world: WorldData): GameState {
     campaignWon: false,
     boardTheme: 'meadow',
     ownedBoardThemes: ['meadow'],
+    pieceSet: 'classic',
+    ownedPieceSets: ['classic'],
+    victoryFx: 'classic',
+    ownedFx: ['classic'],
     sound: true,
   };
 }

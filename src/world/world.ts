@@ -3,7 +3,7 @@ import type { GameState, Unit } from '../state/store';
 import { dist, type City, type Site } from './mapgen';
 import { makeCityName, type Lang } from './names';
 import { canResearch, TECHS, type ThemeId } from '../progression/techTree';
-import { cityIncome, maxUnits, MAX_CITY_LEVEL, techCost, turnIncome, UNITS, type UnitType } from '../progression/economy';
+import { BOAT_MOVE, CITY_BUILDINGS, cityIncome, maxUnits, MAX_CITY_LEVEL, techCost, turnIncome, UNITS, type BuildingId, type UnitType } from '../progression/economy';
 import { TRIBES } from '../progression/rivals';
 import { updateRating } from '../chess/rating';
 
@@ -79,63 +79,93 @@ export function trainUnit(s: GameState, cityId: number, type: UnitType): Unit | 
   return u;
 }
 
-/** Casillas a las que puede ir una unidad este turno (BFS por tierra, 8 vecinos). */
-export function moveTargets(s: GameState, u: Unit): { x: number; y: number }[] {
-  if (u.moved) return [];
+export const isWater = (s: GameState, x: number, y: number) => terrainAt(s, x, y) === 'water';
+export const hasBuilding = (c: City | undefined, b: BuildingId) => !!c?.buildings?.includes(b);
+/** ¿La ciudad toca el agua? (para construir un puerto) */
+export const isCoastal = (s: GameState, c: City) => {
+  for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if ((dx || dy) && inBounds(s, c.x + dx, c.y + dy) && isWater(s, c.x + dx, c.y + dy)) return true;
+  return false;
+};
+
+/**
+ * Alcance de una unidad (BFS, 8 vecinos). Por tierra: su movimiento; bosques y montañas cortan.
+ * Por agua: solo si sale de una ciudad con puerto o ya está embarcada; navega hasta BOAT_MOVE
+ * casillas y al desembarcar se detiene.
+ */
+function reach(s: GameState, u: Unit): { targets: { x: number; y: number }[]; prev: Map<number, number> } {
+  const start = tileIdx(s, u.x, u.y);
+  const onWater = isWater(s, u.x, u.y);
+  const port = hasBuilding(cityAt(s, u.x, u.y), 'port') && cityAt(s, u.x, u.y)!.owner === 'player';
   const range = UNITS[u.type].move;
-  const seen = new Map<number, number>([[tileIdx(s, u.x, u.y), 0]]);
+  const prev = new Map<number, number>([[start, -1]]);
   const q: [number, number, number][] = [[u.x, u.y, 0]];
-  const out: { x: number; y: number }[] = [];
+  const targets: { x: number; y: number }[] = [];
   while (q.length) {
     const [x, y, d] = q.shift()!;
-    if (d === range) continue;
+    const here = tileIdx(s, x, y);
+    const hereWater = isWater(s, x, y);
     for (let dy = -1; dy <= 1; dy++)
       for (let dx = -1; dx <= 1; dx++) {
         const nx = x + dx;
         const ny = y + dy;
         if ((!dx && !dy) || !inBounds(s, nx, ny)) continue;
         const i = tileIdx(s, nx, ny);
-        if (seen.has(i) || terrainAt(s, nx, ny) === 'water' || !isRevealed(s, nx, ny)) continue;
+        if (prev.has(i) || !isRevealed(s, nx, ny)) continue;
+        const toWater = isWater(s, nx, ny);
+        let stop = false;
+        if (toWater) {
+          // Embarcar: desde el puerto (casilla de salida) o navegando
+          if (!(hereWater || (here === start && port)) || d >= BOAT_MOVE) continue;
+        } else if (hereWater) {
+          // Desembarcar: se llega y se para
+          if (d >= BOAT_MOVE) continue;
+          stop = true;
+        } else {
+          if (onWater || d >= range) continue;
+          stop = terrainAt(s, nx, ny) === 'mountain' || terrainAt(s, nx, ny) === 'forest';
+        }
         const c = cityAt(s, nx, ny);
         if (c && c.owner !== null && c.owner !== 'player') continue; // ciudades rivales: se conquistan con batalla
-        // Las montañas cortan el movimiento (se entra pero no se sigue)
-        const stop = terrainAt(s, nx, ny) === 'mountain' || terrainAt(s, nx, ny) === 'forest';
-        seen.set(i, d + 1);
-        if (!unitAt(s, nx, ny)) out.push({ x: nx, y: ny });
+        prev.set(i, here);
+        if (!unitAt(s, nx, ny)) targets.push({ x: nx, y: ny });
         if (!stop) q.push([nx, ny, d + 1]);
       }
   }
-  return out;
+  return { targets, prev };
+}
+
+/** Casillas a las que puede ir una unidad este turno. */
+export function moveTargets(s: GameState, u: Unit): { x: number; y: number }[] {
+  if (u.moved) return [];
+  return reach(s, u).targets;
 }
 
 /** Camino casilla a casilla hasta un destino alcanzable (para animar el movimiento). */
 export function movePath(s: GameState, u: Unit, tx: number, ty: number): { x: number; y: number }[] {
-  const range = UNITS[u.type].move;
-  const start = tileIdx(s, u.x, u.y);
-  const prev = new Map<number, number>([[start, -1]]);
-  const q: [number, number, number][] = [[u.x, u.y, 0]];
+  const { prev } = reach(s, u);
   const goal = tileIdx(s, tx, ty);
-  while (q.length && !prev.has(goal)) {
-    const [x, y, d] = q.shift()!;
-    if (d === range) continue;
-    for (let dy = -1; dy <= 1; dy++)
-      for (let dx = -1; dx <= 1; dx++) {
-        const nx = x + dx;
-        const ny = y + dy;
-        if ((!dx && !dy) || !inBounds(s, nx, ny)) continue;
-        const i = tileIdx(s, nx, ny);
-        if (prev.has(i) || terrainAt(s, nx, ny) === 'water' || !isRevealed(s, nx, ny)) continue;
-        const c = cityAt(s, nx, ny);
-        if (c && c.owner !== null && c.owner !== 'player') continue;
-        prev.set(i, tileIdx(s, x, y));
-        const stop = terrainAt(s, nx, ny) === 'mountain' || terrainAt(s, nx, ny) === 'forest';
-        if (!stop) q.push([nx, ny, d + 1]);
-      }
-  }
+  const start = tileIdx(s, u.x, u.y);
   if (!prev.has(goal)) return [{ x: tx, y: ty }];
   const out: { x: number; y: number }[] = [];
   for (let i = goal; i !== start && i !== -1; i = prev.get(i)!) out.unshift({ x: i % s.world.size, y: Math.floor(i / s.world.size) });
   return out;
+}
+
+/** ¿Se puede construir este edificio en la ciudad? */
+export function canBuild(s: GameState, c: City, b: BuildingId): 'ok' | 'have' | 'noStars' | 'notCoastal' {
+  if (hasBuilding(c, b)) return 'have';
+  if (b === 'port' && !isCoastal(s, c)) return 'notCoastal';
+  if (s.stars < CITY_BUILDINGS[b].cost) return 'noStars';
+  return 'ok';
+}
+
+/** Construye un edificio. Devuelve las casillas descubiertas (torre vigía). */
+export function build(s: GameState, cityId: number, b: BuildingId): number[] | null {
+  const c = s.world.cities.find((x) => x.id === cityId);
+  if (!c || c.owner !== 'player' || canBuild(s, c, b) !== 'ok') return null;
+  s.stars -= CITY_BUILDINGS[b].cost;
+  (c.buildings ??= []).push(b);
+  return b === 'lookout' ? revealAround(s, c.x, c.y, 4) : [];
 }
 
 export function moveUnit(s: GameState, unitId: number, x: number, y: number): number[] | null {

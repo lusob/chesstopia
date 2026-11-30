@@ -20,6 +20,8 @@ export interface City {
   name: string | null;
   /** Turno del último intento (conquista o ataque): uno por turno. */
   attemptTurn?: number;
+  /** Edificios construidos (puerto, murallas…). */
+  buildings?: import('../progression/economy').BuildingId[];
 }
 
 export interface Site {

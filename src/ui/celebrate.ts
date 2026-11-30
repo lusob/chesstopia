@@ -4,6 +4,8 @@ import { button, h } from './dialogs';
 import { sfx } from './sounds';
 import { confettiRain, fireworks, flash, haptic, shake } from '../render/fx';
 import { wait } from '../render/tween';
+import { store } from '../state/store';
+import { DEFAULT_FX, FX_STYLES } from '../progression/cosmetics';
 
 export interface CelebrateOpts {
   tier: 1 | 2 | 3 | 4;
@@ -62,6 +64,7 @@ export function celebrate(o: CelebrateOpts): Promise<void> {
       resolve();
     };
 
+    const fx = FX_STYLES[store.state?.victoryFx ?? DEFAULT_FX] ?? FX_STYLES[DEFAULT_FX];
     // Secuencia: redoble → impacto → recompensas
     void (async () => {
       if (tier >= 3) {
@@ -73,15 +76,15 @@ export function celebrate(o: CelebrateOpts): Promise<void> {
       if (tier >= 3) shake(el, tier === 4 ? 16 : 9, 600);
       sfx(tier >= 3 ? 'epic' : 'win');
       haptic(tier >= 3 ? [60, 40, 60, 40, 200] : [50, 50, 120]);
-      confettiRain(1800 + tier * 900, 60 + tier * 45, tier >= 3 ? tier * 10 : 0);
-      if (tier >= 2) fireworks(1200 + tier * 1100);
+      confettiRain(1800 + tier * 900, 60 + tier * 45, tier >= 3 ? tier * 10 : 0, fx);
+      if (tier >= 2 || fx.boom) fireworks(1200 + (tier + fx.boom * 2) * 1100);
       await wait(900);
       await countUp(starsEl, o.stars, '+', 500 + tier * 150);
       if (o.gems) await countUp(gemsEl, o.gems, '+', 300);
       if (tier >= 4) {
         await wait(300);
         fireworks(2500);
-        confettiRain(2500, 80, 25);
+        confettiRain(2500, 80, 25, fx);
       }
       cont.style.visibility = 'visible';
       cont.animate([{ transform: 'scale(.6)', opacity: 0 }, { transform: 'scale(1)', opacity: 1 }], { duration: 300, easing: 'cubic-bezier(.3,1.6,.5,1)' });

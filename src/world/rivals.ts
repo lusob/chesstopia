@@ -33,8 +33,8 @@ export function eloBonus(s: GameState, tribe: number): number {
   return Math.min(RIVAL_RULES.maxEloBonus, (s.rivalPower[tribe] ?? 0) * RIVAL_RULES.eloPerPower);
 }
 
-/** ¿Hay una unidad tuya dentro o al lado de la ciudad? Entonces la defiende sola. */
-export const guarded = (s: GameState, c: City) => s.units.some((u) => dist(u, c) <= 1);
+/** ¿Murallas, o una unidad tuya dentro o al lado de la ciudad? Entonces se defiende sola. */
+export const guarded = (s: GameState, c: City) => !!c.buildings?.includes('walls') || s.units.some((u) => dist(u, c) <= 1);
 
 function grow(s: GameState, tribe: number, rand: () => number): RivalEvent | null {
   const own = tribeCities(s, tribe);

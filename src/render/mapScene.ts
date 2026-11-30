@@ -2,7 +2,7 @@
 import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { GameState } from '../state/store';
 import { fromScreen, toScreen, diamond, TILE_H, TILE_W } from './iso';
-import { drawCity, drawCloud, drawDecoration, drawFoam, drawForest, drawMountain, drawRuin, drawTile, drawTower, drawWaves, iconTexture, loadIconTexture, unitSprite, unitTexture } from './sprites';
+import { drawBoat, drawCity, drawCloud, drawDecoration, drawFoam, drawForest, drawMountain, drawRuin, drawTile, drawTower, drawWaves, iconTexture, loadIconTexture, unitSprite, unitTexture } from './sprites';
 import { climateMap, TRIBE_CLIMATE, type Climate } from './climate';
 import { EMOJI_ICON } from '../assets/icons';
 import { TECHS } from '../progression/techTree';
@@ -202,7 +202,22 @@ export class MapView {
       const p = toScreen(c.x, c.y);
       const color = c.owner === 'player' ? PLAYER_COLOR : c.owner === null ? 0x999999 : TRIBES[c.owner].color;
       const style: Climate = c.owner === 'player' ? 'meadow' : c.owner === null ? this.climate[c.y * N + c.x] : TRIBE_CLIMATE[c.owner];
-      const g = drawCity(p.x, p.y, c.level, color, c.capital, c.owner === null, style);
+      // Puerto (construido, o en ciudades rivales grandes de la costa) y murallas de las capitales rivales
+      const rival = typeof c.owner === 'number';
+      const buildings = rival ? [...(c.buildings ?? []), ...(c.capital ? ['walls'] : [])] : (c.buildings ?? []);
+      const wantsDock = c.owner !== null && (buildings.includes('port') || (rival && c.level >= 2));
+      let dock: { x: number; y: number } | null = null;
+      if (wantsDock)
+        for (const [dx, dy] of [[1, 0], [0, 1], [1, 1], [-1, 1], [1, -1], [-1, 0], [0, -1], [-1, -1]]) {
+          const nx = c.x + dx;
+          const ny = c.y + dy;
+          if (nx >= 0 && ny >= 0 && nx < N && ny < N && s.world.terrain[ny * N + nx] === 'water') {
+            const q = toScreen(nx, ny);
+            dock = { x: q.x - p.x, y: q.y - p.y };
+            break;
+          }
+        }
+      const g = drawCity(p.x, p.y, c.level, color, c.capital, c.owner === null, style, { buildings, dock });
       g.pivot.set(p.x, p.y);
       g.position.set(p.x, p.y);
       g.zIndex = p.y + 1;
@@ -231,7 +246,12 @@ export class MapView {
         .stroke({ width: 2, color: 0xffffff, alpha: 0.8 });
       const sp = unitSprite(tex);
       if (u.moved) sp.tint = 0xb8c2cc;
-      unit.addChild(base, sp);
+      if (s.world.terrain[u.y * N + u.x] === 'water') {
+        // Embarcada: la pieza va de pie en un barquito
+        sp.scale.set(0.38);
+        sp.position.set(-4, -2);
+        unit.addChild(drawBoat(PLAYER_COLOR), sp);
+      } else unit.addChild(base, sp);
       const p = toScreen(u.x, u.y);
       unit.position.set(p.x, p.y + 4);
       unit.zIndex = p.y + 2;

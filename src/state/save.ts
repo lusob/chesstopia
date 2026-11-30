@@ -1,6 +1,7 @@
 // Persistencia en localStorage + exportar/importar progreso.
 import type { GameState } from './store';
 import { BOARD_THEMES, DEFAULT_BOARD } from '../chess/board';
+import { DEFAULT_FX, DEFAULT_PIECES, FX_STYLES, PIECE_SETS } from '../progression/cosmetics';
 import { nameCity } from '../world/world';
 import type { Lang } from '../world/names';
 
@@ -16,6 +17,13 @@ export function migrate(s: GameState): GameState {
     if (c.owner !== null) nameCity(s, c, c.owner === 'player' ? 'player' : (c.owner as Lang));
   }
   s.pending ??= null;
+  // v0.5: juegos de piezas y celebraciones de la tienda
+  s.ownedPieceSets = (s.ownedPieceSets ?? []).filter((p) => p in PIECE_SETS);
+  if (!s.ownedPieceSets.includes(DEFAULT_PIECES)) s.ownedPieceSets.unshift(DEFAULT_PIECES);
+  if (!s.ownedPieceSets.includes(s.pieceSet)) s.pieceSet = DEFAULT_PIECES;
+  s.ownedFx = (s.ownedFx ?? []).filter((f) => f in FX_STYLES);
+  if (!s.ownedFx.includes(DEFAULT_FX)) s.ownedFx.unshift(DEFAULT_FX);
+  if (!s.ownedFx.includes(s.victoryFx)) s.victoryFx = DEFAULT_FX;
   // v0.3: tribus rivales que crecen y atacan
   s.rivalPower ??= [0, 0, 0, 0, 0];
   s.threat ??= null;

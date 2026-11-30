@@ -1,11 +1,10 @@
-// Panel de padres (estadísticas por tema, rating, logros) y tienda de tableros.
+// Panel de padres (estadísticas por tema, rating, logros).
 import { TECHS } from '../../progression/techTree';
 import { TRIBES } from '../../progression/rivals';
-import { BOARD_THEMES } from '../../chess/board';
 import { store } from '../../state/store';
 import { ACHIEVEMENTS, playerCities } from '../../world/world';
 import { t } from '../../i18n';
-import { button, h, modal, toast } from '../../ui/dialogs';
+import { button, h } from '../../ui/dialogs';
 import { pop, push } from '../router';
 
 export function openStats() {
@@ -57,42 +56,4 @@ export function openStats() {
     ),
   );
   push({ el });
-}
-
-export function openShop() {
-  let close = () => {};
-  const render = () => {
-    const s = store.s;
-    const list = h('div', { class: 'shop-list' });
-    for (const [id, th] of Object.entries(BOARD_THEMES)) {
-      const owned = s.ownedBoardThemes.includes(id);
-      list.append(
-        h(
-          'div',
-          { class: 'shop-item' },
-          h('div', { class: 'swatch', style: `background: conic-gradient(${th.light} 0 25%, ${th.dark} 0 50%, ${th.light} 0 75%, ${th.dark} 0)` }),
-          h('span', {}, t(`board.${id}`)),
-          s.boardTheme === id
-            ? h('span', { class: 'muted' }, t('shop.inUse'))
-            : owned
-              ? button(t('shop.use'), () => (store.update((st) => (st.boardTheme = id)), refresh()))
-              : button(t('shop.buy', { cost: th.cost }), () => {
-                  if (store.s.gems < th.cost) return toast('💎 ' + t('why.noStars').replace('★', '💎'));
-                  store.update((st) => {
-                    st.gems -= th.cost;
-                    st.ownedBoardThemes.push(id);
-                    st.boardTheme = id;
-                  });
-                  refresh();
-                }, 'btn', s.gems < th.cost),
-        ),
-      );
-    }
-    return h('div', { class: 'shop' }, h('h2', {}, `🎨 ${t('shop.title')}`), h('p', { class: 'muted' }, `💎 ${s.gems}`), list);
-  };
-  const refresh = () => {
-    close();
-    close = modal(render());
-  };
-  close = modal(render());
 }

@@ -118,7 +118,7 @@ export function confetti(x: number, y: number) {
 }
 
 /** Lluvia de confeti (y opcionalmente estrellas doradas) a pantalla completa. */
-export function confettiRain(ms = 3000, count = 120, stars = 0) {
+export function confettiRain(ms = 3000, count = 120, stars = 0, style?: { colors: string[]; shape: 'rect' | 'coin' | 'heart' | 'flake' | 'star' }) {
   const cv = document.createElement('canvas');
   cv.className = 'fx-canvas';
   const dpr = Math.min(2, window.devicePixelRatio || 1);
@@ -127,7 +127,8 @@ export function confettiRain(ms = 3000, count = 120, stars = 0) {
   document.body.append(cv);
   const ctx = cv.getContext('2d')!;
   ctx.scale(dpr, dpr);
-  const colors = ['#f6e05e', '#f56565', '#48bb78', '#4299e1', '#ed64a6', '#9f7aea', '#ed8936'];
+  const colors = style?.colors ?? ['#f6e05e', '#f56565', '#48bb78', '#4299e1', '#ed64a6', '#9f7aea', '#ed8936'];
+  const shape = style?.shape ?? 'rect';
   type P = { x: number; y: number; vx: number; vy: number; r: number; vr: number; w: number; h: number; c: string; star: boolean };
   const ps: P[] = [];
   const spawn = (star: boolean): P => ({
@@ -164,7 +165,7 @@ export function confettiRain(ms = 3000, count = 120, stars = 0) {
         ctx.fillText('★', -9, 9);
       } else {
         ctx.fillStyle = p.c;
-        ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+        drawShape(ctx, shape, p.w, p.h);
       }
       ctx.restore();
     }
@@ -173,6 +174,52 @@ export function confettiRain(ms = 3000, count = 120, stars = 0) {
   };
   requestAnimationFrame(frame);
   setTimeout(() => cv.remove(), ms + 500);
+}
+
+function drawShape(ctx: CanvasRenderingContext2D, shape: string, w: number, h: number) {
+  switch (shape) {
+    case 'coin':
+      // Moneda que gira (elipse que se estrecha)
+      ctx.beginPath();
+      ctx.ellipse(0, 0, w * 0.6, h * 0.9, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.strokeStyle = 'rgba(160,100,10,.6)';
+      ctx.lineWidth = 1.5;
+      ctx.stroke();
+      return;
+    case 'heart': {
+      const s = w * 0.11;
+      ctx.beginPath();
+      ctx.moveTo(0, 3 * s);
+      ctx.bezierCurveTo(-7 * s, -2 * s, -3 * s, -7 * s, 0, -3 * s);
+      ctx.bezierCurveTo(3 * s, -7 * s, 7 * s, -2 * s, 0, 3 * s);
+      ctx.fill();
+      return;
+    }
+    case 'flake':
+      ctx.strokeStyle = ctx.fillStyle as string;
+      ctx.lineWidth = 2;
+      ctx.lineCap = 'round';
+      for (let i = 0; i < 3; i++) {
+        ctx.rotate(Math.PI / 3);
+        ctx.beginPath();
+        ctx.moveTo(-w * 0.7, 0);
+        ctx.lineTo(w * 0.7, 0);
+        ctx.stroke();
+      }
+      return;
+    case 'star':
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = i % 2 ? w * 0.3 : w * 0.75;
+        const a = (i * Math.PI) / 5;
+        ctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+      }
+      ctx.fill();
+      return;
+    default:
+      ctx.fillRect(-w / 2, -h / 2, w, h);
+  }
 }
 
 /** Temblor de pantalla. */

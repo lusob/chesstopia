@@ -4,6 +4,7 @@ import { Container, Graphics, Sprite, Texture } from 'pixi.js';
 import { diamond, TILE_DEPTH, TILE_H, TILE_W } from './iso';
 import type { Terrain } from '../world/mapgen';
 import { pieceSvg, type PieceType } from '../assets/pieces';
+import { pieceSetId } from '../progression/cosmetics';
 import { iconDataUrl } from '../assets/icons';
 import { PALETTES, type Climate } from './climate';
 
@@ -285,77 +286,207 @@ const WALL: Record<Style, [number, number]> = {
   snow: [0xf4f9fc, 0xc6d9e8],
 };
 
-/** Murallas bajas alrededor de la plaza (nivel 3+). Se dibujan en dos partes: detrás y delante de las casas. */
-function walls(g: Graphics, cx: number, cy: number, style: Style, front: boolean) {
-  const hw = TILE_W * 0.47;
-  const hh = TILE_H * 0.47;
-  const H = 7;
+/** Murallas de piedra con almenas y estandartes de la tribu. Se dibujan en dos partes: detrás y delante de las casas. */
+function walls(g: Graphics, cx: number, cy: number, style: Style, front: boolean, color: number) {
+  const hw = TILE_W * 0.48;
+  const hh = TILE_H * 0.48;
+  const H = 9;
   const [l, r] = WALL[style];
   if (!front) {
     g.poly([cx - hw, cy, cx, cy - hh, cx, cy - hh - H, cx - hw, cy - H]).fill({ color: shade(r, 1.05) });
     g.poly([cx, cy - hh, cx + hw, cy, cx + hw, cy - H, cx, cy - hh - H]).fill({ color: shade(l, 0.95) });
+    for (let i = 1; i < 6; i++) {
+      const t = i / 6;
+      g.rect(cx - hw + hw * t - 2, cy - hh * t - H - 3, 4, 3).fill({ color: shade(r, 1.05) });
+      g.rect(cx + hw * t - 2, cy - hh + hh * t - H - 3, 4, 3).fill({ color: shade(l, 0.95) });
+    }
     return;
   }
   g.poly([cx - hw, cy, cx, cy + hh, cx, cy + hh - H, cx - hw, cy - H]).fill({ color: l });
   g.poly([cx, cy + hh, cx + hw, cy, cx + hw, cy - H, cx, cy + hh - H]).fill({ color: r });
+  // Franja con el color de la tribu
+  g.poly([cx - hw, cy - H + 3, cx, cy + hh - H + 3, cx, cy + hh - H + 6, cx - hw, cy - H + 6]).fill({ color });
+  g.poly([cx, cy + hh - H + 3, cx + hw, cy - H + 3, cx + hw, cy - H + 6, cx, cy + hh - H + 6]).fill({ color: shade(color, 0.75) });
   for (let i = 1; i < 6; i++) {
     const t = i / 6;
     g.rect(cx - hw + hw * t - 2, cy + hh * t - H - 3, 4, 3).fill({ color: l });
     g.rect(cx + hw * t - 2, cy + hh - hh * t - H - 3, 4, 3).fill({ color: r });
   }
+  // Puerta y torreones en las esquinas
   g.roundRect(cx - 4, cy + hh - H - 1, 8, H + 1, 3).fill({ color: 0x4a3426 });
+  for (const [x, y] of [
+    [cx - hw, cy],
+    [cx + hw, cy],
+    [cx, cy + hh],
+  ] as const) {
+    g.poly([x - 5, y - H - 7, x, y - H - 5, x, y + 2, x - 5, y]).fill({ color: l });
+    g.poly([x, y - H - 5, x + 5, y - H - 7, x + 5, y, x, y + 2]).fill({ color: r });
+    g.poly([x - 5, y - H - 7, x, y - H - 9, x + 5, y - H - 7, x, y - H - 5]).fill({ color });
+  }
 }
 
-export function drawCity(cx: number, cy: number, level: number, color: number, capital: boolean, neutral: boolean, style: Style = 'meadow'): Container {
+/** Muelles de madera con cajas y una barquita, sobre la casilla de agua vecina (desplazamiento ox, oy). */
+function docks(g: Graphics, cx: number, cy: number, ox: number, oy: number, color: number) {
+  const x = cx + ox * 0.62;
+  const y = cy + oy * 0.62 + 8;
+  const plank = (px: number, py: number, w: number) => {
+    g.poly([px - w, py, px, py - w / 2, px + 6, py - w / 2 + 3, px - w + 6, py + 3]).fill({ color: 0xd9a35a });
+    g.poly([px - w, py, px - w + 6, py + 3, px - w + 6, py + 6, px - w, py + 3]).fill({ color: 0x9c6b3d });
+    g.poly([px - w + 6, py + 3, px + 6, py - w / 2 + 3, px + 6, py - w / 2 + 6, px - w + 6, py + 6]).fill({ color: 0xb07c48 });
+  };
+  for (const [dx, dy] of [
+    [-10, 4],
+    [0, -2],
+    [10, -8],
+  ])
+    g.rect(x + dx - 1, y + dy - 2, 2, 8).fill({ color: 0x6b4423 });
+  plank(x + 2, y - 2, 26);
+  plank(x - 14, y + 8, 14);
+  // Cajas
+  const crate = (px: number, py: number, k: number) => {
+    g.poly([px - k, py - k, px, py - k * 0.5, px, py + k * 0.5, px - k, py]).fill({ color: 0xe0b46a });
+    g.poly([px, py - k * 0.5, px + k, py - k, px + k, py, px, py + k * 0.5]).fill({ color: 0xb8863e });
+    g.poly([px - k, py - k, px, py - k * 1.5, px + k, py - k, px, py - k * 0.5]).fill({ color: 0xf2cf8a });
+  };
+  crate(x - 2, y - 6, 4);
+  crate(x + 5, y - 9, 3.5);
+  // Barquita amarrada
+  const bx = x + 18;
+  const by = y + 6;
+  g.poly([bx - 10, by - 3, bx + 10, by - 3, bx + 6, by + 3, bx - 6, by + 3]).fill({ color: 0x8b5a2b });
+  g.poly([bx - 10, by - 3, bx + 10, by - 3, bx + 9, by - 1, bx - 9, by - 1]).fill({ color });
+  g.rect(bx - 0.75, by - 16, 1.5, 13).fill({ color: 0x5a3a1d });
+  g.poly([bx + 1, by - 15, bx + 8, by - 5, bx + 1, by - 5]).fill({ color: 0xffffff });
+}
+
+/** Puesto de mercado con toldo a rayas. */
+function stall(g: Graphics, x: number, y: number, color: number) {
+  shadow(g, x + 3, y + 2, 11, 4, 0.12);
+  box(g, x, y, 9, 4.5, 6, 0xe8d3a8, 0xc8ad7c);
+  g.poly([x - 11, y - 8, x, y - 14, x + 11, y - 8, x, y - 2]).fill({ color: 0xffffff });
+  for (let i = 0; i < 3; i++) g.poly([x - 11 + i * 7, y - 8 + i * 0, x - 7.5 + i * 7, y - 10 - 0, x - 4 + i * 7, y - 8, x - 7.5 + i * 7, y - 6]).fill({ color });
+  for (const [dx, c] of [[-4, 0xf6ad55], [0, 0x7fd36a], [4, 0xf06b6b]] as const) g.circle(x + dx, y - 6, 2).fill({ color: c });
+}
+
+/** Torre vigía de madera con plataforma. */
+function lookout(g: Graphics, x: number, y: number, color: number) {
+  shadow(g, x + 5, y + 2, 9, 3.5, 0.14);
+  g.moveTo(x - 6, y).lineTo(x - 3, y - 34).moveTo(x + 6, y).lineTo(x + 3, y - 34).stroke({ width: 2.5, color: 0x7b4f2c });
+  g.moveTo(x - 5, y - 10).lineTo(x + 5, y - 20).moveTo(x + 5, y - 10).lineTo(x - 5, y - 20).stroke({ width: 1.5, color: 0x6b4423 });
+  box(g, x, y - 34, 7, 3.5, 6, 0xc99a5a, 0x9c6b3d);
+  g.poly([x - 8, y - 40, x, y - 50, x, y - 37]).fill({ color });
+  g.poly([x, y - 50, x + 8, y - 40, x, y - 37]).fill({ color: shade(color, 0.75) });
+}
+
+export interface CityExtras {
+  buildings?: readonly string[];
+  /** Desplazamiento en pantalla hacia una casilla de agua vecina (para el puerto). */
+  dock?: { x: number; y: number } | null;
+}
+
+/**
+ * Ciudad: un racimo de casas que llena la casilla y crece con el nivel (más casas, más pisos),
+ * con la arquitectura de su tribu, plaza, estandartes y los edificios construidos.
+ */
+export function drawCity(cx: number, cy: number, level: number, color: number, capital: boolean, neutral: boolean, style: Style = 'meadow', extra: CityExtras = {}): Container {
   const c = new Container();
   const g = new Graphics();
   c.addChild(g);
   const roof = neutral ? 0xa0785a : color;
-  if (!neutral) {
-    const plaza = style === 'snow' ? 0xe6eef5 : style === 'desert' ? 0xf3e3bf : style === 'jungle' ? 0xd7c49a : 0xe9e2cf;
-    g.poly(diamond(cx, cy, TILE_W * 0.9, TILE_H * 0.9)).fill({ color: plaza });
-    g.poly(diamond(cx, cy, TILE_W * 0.9, TILE_H * 0.9)).stroke({ width: 3, color, alpha: 0.9 });
-    if (level >= 3) walls(g, cx, cy, style, false);
+  const has = (b: string) => !!extra.buildings?.includes(b);
+  if (extra.dock) docks(g, cx, cy, extra.dock.x, extra.dock.y, color);
+  if (neutral) {
+    for (const [dx, dy] of [
+      [-12, -2],
+      [12, 2],
+    ])
+      house(g, cx + dx, cy + dy, roof, style, 0.85);
+    return c;
   }
-  const spots: [number, number][] = [
-    [-16, -2],
-    [14, -6],
-    [-2, 10],
-    [20, 8],
-    [-24, 8],
-    [0, -12],
-  ];
-  const n = neutral ? 2 : Math.min(spots.length, level + 1);
-  const order = spots.slice(0, n).sort((a, b) => a[1] - b[1]);
-  const hasTall = !neutral && level >= 4 && !capital;
-  order.forEach(([dx, dy], i) => house(g, cx + dx, cy + dy, roof, style, neutral ? 0.85 : 1, hasTall && i === 0, i % 2 === 1));
-  if (capital) {
-    const x = cx + 2;
-    const y = cy - 2;
-    const [l, r] = style === 'jungle' ? [0xb98a55, 0x936638] : style === 'desert' ? [0xf6e4bd, 0xdcc394] : style === 'snow' ? [0xf4f9fc, 0xc6d9e8] : [0xcbd5e0, 0xa0aec0];
-    shadow(g, x + 6, y + 4, 18, 7, 0.14);
-    g.poly([x - 12, y - 40, x, y - 34, x, y + 4, x - 12, y - 2]).fill({ color: l });
-    g.poly([x, y - 34, x + 12, y - 40, x + 12, y - 2, x, y + 4]).fill({ color: r });
-    if (style === 'desert') {
-      g.moveTo(x - 12, y - 40).arc(x, y - 40, 12, Math.PI, Math.PI * 1.5).lineTo(x, y - 40).closePath().fill({ color: roof });
-      g.moveTo(x, y - 52).arc(x, y - 40, 12, Math.PI * 1.5, Math.PI * 2).lineTo(x, y - 40).closePath().fill({ color: shade(roof, 0.75) });
-      flag(g, x, y - 52, color, 14);
-    } else {
-      for (let i = 0; i < 3; i++) g.rect(x - 12 + i * 9, y - 46, 5, 7).fill({ color: i < 2 ? l : r });
-      flag(g, x, y - 46, color, 22);
+  // Plaza con borde del color de la tribu y caminitos
+  const plaza = style === 'snow' ? 0xe6eef5 : style === 'desert' ? 0xf3e3bf : style === 'jungle' ? 0xd7c49a : 0xe9e2cf;
+  g.poly(diamond(cx, cy, TILE_W * 0.92, TILE_H * 0.92)).fill({ color: plaza });
+  g.poly(diamond(cx, cy + 1, TILE_W * 0.5, TILE_H * 0.5)).fill({ color: shade(plaza, 0.93) });
+  g.poly(diamond(cx, cy, TILE_W * 0.92, TILE_H * 0.92)).stroke({ width: 3, color, alpha: 0.9 });
+  if (has('walls')) walls(g, cx, cy, style, false, color);
+  // Rejilla 3×3 dentro de la casilla; el centro es para la torre de la capital
+  const slots: [number, number, number][] = []; // dx, dy, orden de aparición
+  const order = [6, 2, 4, 0, 8, 3, 5, 1, 7]; // primero en fila (izquierda, derecha, centro), luego delante y detrás
+  for (let j = -1; j <= 1; j++)
+    for (let i = -1; i <= 1; i++) {
+      const k = (j + 1) * 3 + (i + 1);
+      slots.push([(i - j) * 15, (i + j) * 7.5, order.indexOf(k)]);
     }
-    g.rect(x - 7, y - 26, 3, 6).fill({ color: 0x31475c });
-  } else if (!neutral) flag(g, cx + 30, cy - 4, color);
-  if (!neutral && level >= 3) walls(g, cx, cy, style, true);
-  if (level >= 5 && !neutral) {
-    const x = cx - 32;
-    const y = cy - 2;
+  const count = [0, 3, 4, 6, 7, 9][Math.max(1, Math.min(5, level))];
+  const lookoutSlot = has('lookout') ? 2 : -1; // esquina trasera derecha
+  const marketSlot = has('market') ? 6 : -1; // esquina izquierda
+  const items = slots
+    .map(([dx, dy, rank], k) => ({ dx, dy, rank, k }))
+    .filter((o) => o.rank < count || o.k === lookoutSlot || o.k === marketSlot || (capital && o.k === 4))
+    .sort((a, b) => a.dy - b.dy || a.dx - b.dx);
+  for (const o of items) {
+    const x = cx + o.dx;
+    const y = cy + o.dy;
+    if (o.k === 4 && capital) {
+      // Torre de la capital (material según la tribu) con corona dorada
+      const [l, r] = style === 'jungle' ? [0xb98a55, 0x936638] : style === 'desert' ? [0xf6e4bd, 0xdcc394] : style === 'snow' ? [0xf4f9fc, 0xc6d9e8] : [0xcbd5e0, 0xa0aec0];
+      shadow(g, x + 6, y + 4, 16, 6, 0.14);
+      const top = 40 + level * 3;
+      g.poly([x - 11, y - top, x, y - top + 6, x, y + 4, x - 11, y - 2]).fill({ color: l });
+      g.poly([x, y - top + 6, x + 11, y - top, x + 11, y - 2, x, y + 4]).fill({ color: r });
+      g.rect(x - 7, y - top + 16, 3, 6).fill({ color: 0x31475c });
+      g.rect(x + 4, y - top + 14, 3, 6).fill({ color: 0x31475c });
+      if (style === 'desert') {
+        g.moveTo(x - 12, y - top + 2).arc(x, y - top + 2, 12, Math.PI, Math.PI * 1.5).lineTo(x, y - top + 2).closePath().fill({ color: roof });
+        g.moveTo(x, y - top - 10).arc(x, y - top + 2, 12, Math.PI * 1.5, Math.PI * 2).lineTo(x, y - top + 2).closePath().fill({ color: shade(roof, 0.75) });
+        flag(g, x, y - top - 10, color, 14);
+      } else {
+        g.poly([x - 13, y - top, x, y - top - 18, x, y - top + 7]).fill({ color: roof });
+        g.poly([x, y - top - 18, x + 13, y - top, x, y - top + 7]).fill({ color: shade(roof, 0.75) });
+        flag(g, x, y - top - 18, color, 14);
+      }
+      // Coronita dorada en la fachada
+      g.poly([x - 8, y - top + 30, x - 8, y - top + 24, x - 5, y - top + 27, x - 3, y - top + 22, x - 1, y - top + 27, x + 2, y - top + 24, x + 2, y - top + 30]).fill({ color: 0xf8c94a });
+      continue;
+    }
+    if (o.k === lookoutSlot) {
+      lookout(g, x, y, color);
+      continue;
+    }
+    if (o.k === marketSlot) {
+      stall(g, x, y, color);
+      continue;
+    }
+    // Más pisos en las ciudades grandes (determinista por casilla)
+    const tall = level >= 3 && ((o.k * 7 + level) % 3 === 0 || (level >= 5 && o.k === 4));
+    house(g, x, y, roof, style, 0.78, tall, o.k % 2 === 1);
+  }
+  if (!capital) flag(g, cx + 32, cy - 2, color, 24);
+  if (has('walls')) walls(g, cx, cy, style, true, color);
+  if (level >= 5) {
+    // Monumento dorado
+    const x = cx - 36;
+    const y = cy + 2;
     shadow(g, x + 3, y + 2, 7, 3, 0.18);
     g.poly([x - 5, y, x - 2, y - 30, x, y - 34, x, y + 2]).fill({ color: 0xf8d55a });
     g.poly([x, y - 34, x + 2, y - 30, x + 5, y, x, y + 2]).fill({ color: 0xd9a520 });
     g.circle(x, y - 38, 3).fill({ color: 0xfff3b0 });
   }
   return c;
+}
+
+/** Casco de barco bajo una unidad embarcada (la pieza va de pie dentro). */
+export function drawBoat(color: number): Graphics {
+  const g = new Graphics();
+  g.ellipse(2, 6, 30, 9).fill({ color: 0xffffff, alpha: 0.35 });
+  g.poly([-26, -6, 26, -6, 18, 8, -18, 8]).fill({ color: 0x8b5a2b });
+  g.poly([0, -6, 26, -6, 18, 8, 0, 8]).fill({ color: 0x6b4423 });
+  g.poly([-26, -6, 26, -6, 24, -2, -24, -2]).fill({ color });
+  g.poly([0, -6, 26, -6, 24, -2, 0, -2]).fill({ color: shade(color, 0.78) });
+  g.rect(14, -44, 2.5, 40).fill({ color: 0x5a3a1d });
+  g.poly([16.5, -42, 30, -12, 16.5, -12]).fill({ color: 0xffffff });
+  g.poly([16.5, -42, 16.5, -12, 8, -14]).fill({ color: 0xe2e8f0 });
+  return g;
 }
 
 export function drawRuin(cx: number, cy: number): Graphics {
@@ -405,7 +536,7 @@ export function drawCloud(cx: number, cy: number, seed: number): Graphics {
 const texCache = new Map<string, Texture>();
 /** Textura de pieza (unidad) con bandera de la tribu. */
 export async function unitTexture(type: PieceType, flagColor: string): Promise<Texture> {
-  const key = type + flagColor;
+  const key = type + flagColor + pieceSetId();
   const hit = texCache.get(key);
   if (hit) return hit;
   const svg = pieceSvg(type, 'w', flagColor, flagColor).replace('<svg ', '<svg width="128" height="128" ');

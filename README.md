@@ -25,10 +25,14 @@ No accounts, no ads, no server: it is a static site (GitHub Pages) and works off
   time their bosses get stronger (up to +150 ELO), so waiting has a cost. From turn 8 they may raid one
   of your cities: solve a defense puzzle or lose it (win it back in a skirmish). A unit inside or next
   to a city defends it on its own.
+- **Buildings** (★, per city): lookout (see farther), port (coastal cities: units embark and sail as
+  boats, up to 3 tiles, then land), walls (the city defends itself from raids) and market (+2 ★/turn).
+  Cities grow from a couple of houses to a packed town with towers and a monument.
 - **Ruins and master towers**: one-shot surprise puzzles with rewards (★, 💎, map).
 - **Battles**: put a unit next to a rival city and challenge the tribe. The tougher the boss, the
   bigger the victory celebration.
-- **Daily challenge** (🔥) with streaks, **board shop** (🎨, with 💎), **parents’ panel** with stats,
+- **Daily challenge** (🔥) with streaks, a **shop** (🎨, with 💎) with textured boards (wood, marble,
+  volcano, galaxy…), piece sets (carved wood, ice, gold & obsidian…) and victory celebrations, **parents’ panel** with stats,
   and **endless mode** after the campaign.
 
 ## Development

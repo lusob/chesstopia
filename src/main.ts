@@ -10,11 +10,12 @@ import { Game } from './app/game';
 import { mountHud } from './ui/hud';
 import { openMenu } from './app/scenes/menu';
 import { openTechTree } from './app/scenes/tech';
-import { openShop } from './app/scenes/stats';
+import { openShop } from './app/scenes/shop';
 import { popAll } from './app/router';
 import { detectLang, savedLang, setLang, t } from './i18n';
 import { setSoundEnabled } from './ui/sounds';
 import { toast } from './ui/dialogs';
+import { setPieceSet } from './progression/cosmetics';
 
 setLang(savedLang() ?? detectLang());
 document.querySelector('meta[name=description]')?.setAttribute('content', t('app.tagline'));
@@ -30,6 +31,7 @@ function startWith(s: GameState) {
   const penalty = resolvePending(s);
   store.set(s);
   setSoundEnabled(s.sound);
+  setPieceSet(s.pieceSet);
   game.load();
   started = true;
   if (penalty) toast(t(penalty.key, { unit: penalty.unit ? t(`unit.${penalty.unit}`) : '' }), 5000);

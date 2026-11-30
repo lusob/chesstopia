@@ -181,6 +181,29 @@ const ICONS: Record<string, string> = {
   menu: rect(10, 14, 44, 7, '#ffffff', 3.5) + rect(10, 29, 44, 7, '#ffffff', 3.5) + rect(10, 44, 44, 7, '#ffffff', 3.5),
   next: lit((c) => poly('8,12 30,32 8,52', c) + poly('28,12 50,32 28,52', c), '#ffffff', '#dbe3ec') + rect(49, 12, 7, 40, '#ffffff', 2),
   deflect: stroke('M14 52 V28 C14 16 22 10 32 10 C42 10 50 16 50 28', '#4b9be6', 8) + poly('38,26 62,26 50,44', '#2b6cb0'),
+  anchor:
+    stroke('M32 14 V54 M18 26 H46', '#5c6b7d', 6) +
+    stroke('M10 38 C12 52 22 58 32 58 C42 58 52 52 54 38', '#5c6b7d', 6) +
+    poly('4,40 14,34 16,46', '#5c6b7d') +
+    poly('60,40 50,34 48,46', '#5c6b7d') +
+    lit((c) => circ(32, 10, 7, c), ...GOLD),
+  market:
+    lit((c) => rect(10, 30, 44, 26, c, 2), '#f2dfb8', '#d2b788') +
+    lit((c) => path('M6 30 L12 12 H52 L58 30 Z', c), '#ef5b5b', '#c53030') +
+    rect(12, 12, 8, 18, 'rgba(255,255,255,.75)') +
+    rect(28, 12, 8, 18, 'rgba(255,255,255,.75)') +
+    rect(44, 12, 8, 18, 'rgba(255,255,255,.55)') +
+    circ(20, 44, 5, '#f6ad55') +
+    circ(32, 44, 5, '#7fd36a') +
+    circ(44, 44, 5, '#f06b6b'),
+  telescope:
+    `<g transform="rotate(-28 32 32)">${lit((c) => rect(6, 24, 46, 13, c, 3), '#c99a5a', '#9c6b3d')}${lit((c) => rect(46, 21, 12, 19, c, 3), ...GOLD)}${rect(3, 26, 6, 9, '#5c6b7d', 2)}</g>` +
+    stroke('M28 40 L18 60 M32 40 L32 60 M36 40 L46 60', '#5c3d12', 4),
+  boat:
+    lit((c) => path('M4 40 H60 L52 56 H12 Z', c), '#b07c48', '#7b4f2c') +
+    rect(30, 6, 4, 34, '#6b4423') +
+    lit((c) => poly('34,8 56,36 34,36', c), '#ffffff', '#dbe3ec') +
+    poly('30,14 12,36 30,36', '#4b9be6'),
   m2: '',
   m3: '',
   // ---- Retratos low-poly de los jefes ----
@@ -276,6 +299,7 @@ export const EMOJI_ICON: Record<string, string> = {
   '🔒': 'lock',
   '📈': 'growth',
   '💔': 'heartbreak',
+  '❤': 'heart',
   '💀': 'skull',
   '🏳': 'flagWhite',
   '🎨': 'palette',
@@ -295,6 +319,10 @@ export const EMOJI_ICON: Record<string, string> = {
   '🎉': 'party',
   '⬆': 'up',
   '♾': 'infinity',
+  '⚓': 'anchor',
+  '🏪': 'market',
+  '🔭': 'telescope',
+  '⛵': 'boat',
   '☰': 'menu',
   '⏭': 'next',
   '♚': 'king',

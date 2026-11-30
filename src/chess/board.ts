@@ -2,16 +2,8 @@
 import type { Chess, Square } from 'chess.js';
 import { pieceDataUrl, type PieceType } from '../assets/pieces';
 
-/** Tableros-terreno estilo isla (prado, desierto, nieve…): cada tribu juega en el suyo. */
-export const BOARD_THEMES: Record<string, { light: string; dark: string; edge: string; edge2: string; cost: number }> = {
-  meadow: { light: '#b8e47e', dark: '#6fb444', edge: '#9a6a3c', edge2: '#6e4a28', cost: 0 },
-  desert: { light: '#f7e1a8', dark: '#e2b468', edge: '#c08a4a', edge2: '#8f6233', cost: 2 },
-  ocean: { light: '#bfeef5', dark: '#5fbcdc', edge: '#3b86b3', edge2: '#265c80', cost: 3 },
-  snow: { light: '#f5fafd', dark: '#a9cbe0', edge: '#7b9bb5', edge2: '#566f85', cost: 3 },
-  stone: { light: '#d8d2e4', dark: '#9d93b5', edge: '#6b6282', edge2: '#4a4360', cost: 4 },
-  jungle: { light: '#8fdcaa', dark: '#3e9e6a', edge: '#7a5230', edge2: '#533720', cost: 5 },
-};
-export const DEFAULT_BOARD = 'meadow';
+import { boardVars } from '../progression/cosmetics';
+export { BOARD_THEMES, DEFAULT_BOARD } from '../progression/cosmetics';
 
 export interface BoardOpts {
   getChess: () => Chess;
@@ -76,11 +68,7 @@ export class Board {
   }
 
   setTheme(name: string) {
-    const t = BOARD_THEMES[name] ?? BOARD_THEMES[DEFAULT_BOARD];
-    this.el.style.setProperty('--light', t.light);
-    this.el.style.setProperty('--dark', t.dark);
-    this.el.style.setProperty('--edge', t.edge);
-    this.el.style.setProperty('--edge2', t.edge2);
+    for (const [k, v] of Object.entries(boardVars(name))) this.el.style.setProperty(k, v);
   }
 
   private accents: { w?: string; b?: string } = {};

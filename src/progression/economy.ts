@@ -4,26 +4,32 @@ import { techById, type ThemeId } from './techTree';
 export const STARTING_STARS = 5;
 export const MAX_CITY_LEVEL = 5;
 
-/** ★ por turno de una ciudad según su nivel (los edificios dan bonus). */
-export function cityIncome(level: number, capital: boolean): number {
+/** Edificios que se construyen con ★ en una ciudad. */
+export type BuildingId = 'lookout' | 'port' | 'walls' | 'market';
+export const CITY_BUILDINGS: Record<BuildingId, { cost: number; icon: string }> = {
+  lookout: { cost: 3, icon: '🔭' }, // torre vigía: ve más lejos
+  port: { cost: 5, icon: '⚓' }, // solo en la costa: las unidades embarcan
+  walls: { cost: 6, icon: '🧱' }, // la ciudad se defiende sola de los ataques
+  market: { cost: 8, icon: '🏪' }, // +2 ★ por turno
+};
+export const MARKET_BONUS = 2;
+/** Alcance de una unidad embarcada. */
+export const BOAT_MOVE = 3;
+
+/** ★ por turno de una ciudad según su nivel (y su mercado). */
+export function cityIncome(level: number, capital: boolean, buildings: readonly string[] = []): number {
   const byLevel = [0, 1, 2, 4, 5, 7];
   const l = Math.max(1, Math.min(MAX_CITY_LEVEL, level));
-  return byLevel[l] + (capital ? 2 : 0);
+  return byLevel[l] + (capital ? 2 : 0) + (buildings.includes('market') ? MARKET_BONUS : 0);
 }
-
-/** Edificio que aparece al alcanzar un nivel. */
-export const BUILDINGS: Record<number, string> = {
-  3: 'market',
-  4: 'academy',
-  5: 'monument',
-};
 
 export interface IncomeCity {
   level: number;
   capital?: boolean;
+  buildings?: readonly string[];
 }
 export function turnIncome(cities: readonly IncomeCity[]): number {
-  return cities.reduce((s, c) => s + cityIncome(c.level, !!c.capital), 0);
+  return cities.reduce((s, c) => s + cityIncome(c.level, !!c.capital, c.buildings), 0);
 }
 
 /** Coste de una tecnología: crece con el nivel y con el tamaño del imperio (como en Polytopia). */
