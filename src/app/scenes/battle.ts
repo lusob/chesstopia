@@ -19,9 +19,11 @@ export type BattleOutcome = 'win' | 'lose' | 'draw' | 'abort';
 
 const VALUE: Record<string, number> = { p: 1, n: 3, b: 3, r: 5, q: 9, k: 100 };
 
-export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, stake: UnitType, onStart: () => void, onDone: (o: BattleOutcome) => void) {
+export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, stake: UnitType, onStart: () => void, onDone: (o: BattleOutcome) => void, eloBonus = 0) {
   const tribe: Tribe = TRIBES[tribeId];
   const rules = BATTLE_RULES[kind];
+  // ELO del rival: el de la tribu, el ajuste por tipo de batalla y lo que ha crecido la tribu
+  const eloOffset = rules.eloOffset + eloBonus;
   const final = kind === 'final';
   const chess = new Chess();
   // Capitales: alterna colores; escaramuzas: al azar
@@ -38,7 +40,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
   let timer: ReturnType<typeof setInterval> | null = null;
 
   const title = t(final ? 'battle.vs' : 'battle.vsSkirmish', { tribe: t(tribe.key) });
-  const sub = t('battle.boss', { icon: '', elo: tribe.elo + rules.eloOffset, style: t(`style.${tribe.style}`) });
+  const sub = t('battle.boss', { icon: '', elo: tribe.elo + eloOffset, style: t(`style.${tribe.style}`) });
   const status = h('div', { class: 'status' }, t('battle.loadingEngine'));
   const clockMe = h('div', { class: 'clock me' });
   const clockBoss = h('div', { class: 'clock boss' });
@@ -159,7 +161,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
   async function engineMove() {
     thinking = true;
     status.textContent = t('battle.thinking');
-    const set = engineSettings(tribe, rules.eloOffset);
+    const set = engineSettings(tribe, eloOffset);
     const fen = chess.fen();
     let uci = '';
     try {
@@ -173,7 +175,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
           const m = ms[Math.floor(Math.random() * ms.length)];
           return m.from + m.to + (m.promotion ?? '');
         },
-        rules.eloOffset,
+        eloOffset,
       );
     } catch {
       toast(t('battle.engineError'));
@@ -238,7 +240,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     await wait(600);
     if (o === 'win') {
       // Celebración por niveles: más espectáculo cuanto más fuerte es el rival
-      const elo = tribe.elo + rules.eloOffset;
+      const elo = tribe.elo + eloOffset;
       const reward = battleReward(kind, elo);
       el.dataset.finished = o;
       await celebrate({

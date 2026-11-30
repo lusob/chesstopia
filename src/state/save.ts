@@ -16,6 +16,10 @@ export function migrate(s: GameState): GameState {
     if (c.owner !== null) nameCity(s, c, c.owner === 'player' ? 'player' : (c.owner as Lang));
   }
   s.pending ??= null;
+  // v0.3: tribus rivales que crecen y atacan
+  s.rivalPower ??= [0, 0, 0, 0, 0];
+  s.threat ??= null;
+  s.lastRaidTurn ??= 0;
   return s;
 }
 

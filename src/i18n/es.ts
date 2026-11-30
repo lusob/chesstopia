@@ -263,4 +263,18 @@ export const es: Record<string, string> = {
 
   'dlg.cancel': 'Cancelar',
   'dlg.yes': 'Sí',
+
+  'rival.expand': '{icon} Nuevo pueblo para {tribe}: {name} · sus jefes: ELO +{n}',
+  'rival.grow': '{icon} {name} ({tribe}) sube a nivel {level} · sus jefes: ELO +{n}',
+  'rival.repelled': '🛡 Tus tropas rechazan un ataque de {tribe} a {name}',
+  'rival.growth': '📈 Esta tribu ha crecido: ELO +{n}. ¡No tardes en atacar!',
+  'raid.title': '⚔ ¡Atacan {name}!',
+  'raid.by': '{icon} Ataque de {tribe}',
+  'raid.desc': 'Resuelve el puzzle para defender la ciudad. Si fallas, pasará a ser suya (podrás recuperarla con una escaramuza).',
+  'raid.tip': '💡 Una unidad dentro o al lado de una ciudad la defiende sola.',
+  'raid.defend': '🛡 Defender',
+  'raid.subtitle': 'Defiende {name}',
+  'raid.won': '🛡 ¡{name} resiste! Ataque de {tribe} rechazado',
+  'raid.lost': '💔 {name} ahora es de {tribe}. Recupérala con una escaramuza',
+  'raid.abandoned': 'Abandonaste la defensa: {name} ahora es de {tribe}',
 };

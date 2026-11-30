@@ -4,6 +4,8 @@ import { store, newGameState, type GameState } from './state/store';
 import { loadGame, saveGame } from './state/save';
 import { generateWorld } from './world/mapgen';
 import { initialReveal, resolvePending } from './world/world';
+import { loseCity } from './world/rivals';
+import { TRIBES } from './progression/rivals';
 import { Game } from './app/game';
 import { mountHud } from './ui/hud';
 import { openMenu } from './app/scenes/menu';
@@ -31,6 +33,15 @@ function startWith(s: GameState) {
   game.load();
   started = true;
   if (penalty) toast(t(penalty.key, { unit: penalty.unit ? t(`unit.${penalty.unit}`) : '' }), 5000);
+  // Defensa abandonada a medias: la ciudad se pierde
+  if (s.threat?.started) {
+    const tribe = s.threat.tribe;
+    store.update((st) => {
+      const c = loseCity(st);
+      if (c) toast(t('raid.abandoned', { tribe: t(TRIBES[tribe].key), name: c.name ?? '' }), 5000);
+    });
+    game.refresh();
+  }
 }
 
 function newGame(seed?: number) {

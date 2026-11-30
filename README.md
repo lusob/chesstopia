@@ -21,6 +21,10 @@ No accounts, no ads, no server: it is a static site (GitHub Pages) and works off
 - **Tech** (🧠): every tech is a puzzle theme with a lesson and practice.
 - **Units**: recruited in your cities with ★. They explore the fog and give **helps in battle**
   (♞ hint in skirmishes, ♝ show threats, ♜ +1 min on the clock, ♛ threats + time).
+- **Rival tribes play too**: every few turns they take free villages or grow their cities, and each
+  time their bosses get stronger (up to +150 ELO), so waiting has a cost. From turn 8 they may raid one
+  of your cities: solve a defense puzzle or lose it (win it back in a skirmish). A unit inside or next
+  to a city defends it on its own.
 - **Ruins and master towers**: one-shot surprise puzzles with rewards (★, 💎, map).
 - **Battles**: put a unit next to a rival city and challenge the tribe. The tougher the boss, the
   bigger the victory celebration.

@@ -2,6 +2,7 @@
 import { MapView } from '../render/mapScene';
 import { store, type Unit } from '../state/store';
 import * as W from '../world/world';
+import * as R from '../world/rivals';
 import { dist, mulberry32, type City, type Site } from '../world/mapgen';
 import { battleHelps, battleReward, BATTLE_RULES, BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type UnitType } from '../progression/economy';
 import { PLAYER_COLOR_CSS, TRIBES } from '../progression/rivals';
@@ -9,9 +10,9 @@ import { pieceDataUrl } from '../assets/pieces';
 import { techById, type ThemeId } from '../progression/techTree';
 import { dayKey, hashString } from '../chess/puzzles';
 import { helpsText, t } from '../i18n';
-import { button, h, sheet, toast } from '../ui/dialogs';
+import { button, h, modal, sheet, toast } from '../ui/dialogs';
 import { sfx } from '../ui/sounds';
-import { fireworks, flyStars, haptic } from '../render/fx';
+import { fireworks, flyStars, haptic, shake } from '../render/fx';
 import { wait } from '../render/tween';
 import { openPuzzle, type PuzzleResult } from './scenes/puzzle';
 import { openBattle } from './scenes/battle';
@@ -40,6 +41,7 @@ export class Game {
     this.view.showTargets([]);
     sheet(null);
     this.showTutorial();
+    if (s.threat) setTimeout(() => this.threatPrompt(), 400);
   }
 
   refresh() {
@@ -188,7 +190,8 @@ export class Game {
       const helps = battleHelps(att, kind);
       p.append(
         h('h3', {}, c.capital ? `${tribe.bossIcon} ${t('tile.rivalCapital', { name: c.name ?? '', tribe: t(tribe.key) })}` : `🏘 ${t('tile.rivalCity', { name: c.name ?? '', tribe: t(tribe.key) })}`),
-        h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset, style: t(`style.${tribe.style}`) })),
+        h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset + R.eloBonus(s, c.owner), style: t(`style.${tribe.style}`) })),
+        ...(R.eloBonus(s, c.owner) ? [h('p', { class: 'muted small growth' }, t('rival.growth', { n: R.eloBonus(s, c.owner) }))] : []),
         h('p', { class: 'muted small' }, W.attackStatus(s, c) === 'ok' ? helpsText(helps) : `⏳ ${t(`why.${W.attackStatus(s, c)}`)}`),
         button(`⚔ ${t(c.capital ? 'act.battle' : 'act.skirmish')}`, () => this.battle(c), `btn primary ${c.capital ? 'battle-btn' : 'skirmish-btn'}`, W.attackStatus(s, c) !== 'ok'),
       );
@@ -359,6 +362,7 @@ export class Game {
     if (W.attackStatus(s, c) !== 'ok') return;
     await this.zoomTo(c.x, c.y);
     const stake = [...att].sort((a, b) => UNITS[b.type].cost - UNITS[a.type].cost)[0];
+    const bonus = R.eloBonus(s, tribeId);
     openBattle(tribeId, kind, battleHelps(att, kind), stake.type, () => store.update((st) => W.startBattle(st, c.id)), async (o) => {
       await this.backFromPuzzle(c.x, c.y);
       if (o === 'lose') {
@@ -379,14 +383,14 @@ export class Game {
         else fresh = W.conquerRivalVillage(st, c.id);
       });
       this.afterChange(kind === 'final' ? [1] : fresh);
-      const prize = battleReward(kind, TRIBES[tribeId].elo + BATTLE_RULES[kind].eloOffset);
+      const prize = battleReward(kind, TRIBES[tribeId].elo + BATTLE_RULES[kind].eloOffset + bonus);
       store.update((st) => (st.gems += prize.gems));
       this.reward(c, prize.stars);
       if (store.s.campaignWon) {
         fireworks(4000);
         toast(t('campaign.won'), 6000);
       }
-    });
+    }, bonus);
   }
 
   async endTurn() {
@@ -403,6 +407,89 @@ export class Game {
     sfx('star');
     toast(t('turn.income', { n: store.s.turn, stars: inc }));
     this.tutorialAdvance(4);
+    // Turno de las tribus rivales
+    let events: R.RivalEvent[] = [];
+    store.update((s) => (events = R.rivalTurn(s)));
+    if (!events.length) return;
+    this.afterChange();
+    for (const e of events.filter((x) => x.kind !== 'raid').slice(0, 3)) {
+      await wait(500);
+      toast(this.rivalEventText(e), 4000);
+    }
+    if (store.s.threat) {
+      await wait(600);
+      await this.threatPrompt();
+    }
+  }
+
+  private rivalEventText(e: R.RivalEvent): string {
+    const s = store.s;
+    const tr = TRIBES[e.tribe];
+    const c = s.world.cities.find((x) => x.id === e.cityId)!;
+    const vars = { icon: tr.bossIcon, tribe: t(tr.key), name: c.name ?? '', level: c.level, n: R.eloBonus(s, e.tribe) };
+    return t(`rival.${e.kind}`, vars);
+  }
+
+  /** Aviso de ataque rival: no se puede cerrar, hay que defender la ciudad. */
+  async threatPrompt() {
+    const s = store.s;
+    const th = s.threat;
+    if (!th || depth() > 0 || document.querySelector('.raid-box')) return;
+    const c = s.world.cities.find((x) => x.id === th.cityId);
+    if (!c || c.owner !== 'player') {
+      store.update((st) => (st.threat = null));
+      return;
+    }
+    const tr = TRIBES[th.tribe];
+    sheet(null);
+    await this.view.focus(c.x, c.y, Math.max(1.3, this.view.getZoom()), 500);
+    sfx('drum');
+    haptic([80, 60, 80]);
+    let close = () => {};
+    const box = h(
+      'div',
+      { class: 'raid-box', style: `--tc:${tr.colorCss}` },
+      h('div', { class: 'boss-big' }, tr.bossIcon),
+      h('h2', {}, t('raid.title', { name: c.name ?? '' })),
+      h('p', { class: 'raid-by' }, t('raid.by', { icon: '', tribe: t(tr.key) })),
+      h('p', {}, t('raid.desc')),
+      h('p', { class: 'muted small' }, t('raid.tip')),
+      button(t('raid.defend'), () => (close(), this.defend()), 'btn primary big defend-btn'),
+    );
+    close = modal(box, { dismissable: false, cls: 'raid' });
+    shake(box, 8, 500);
+  }
+
+  async defend() {
+    const s = store.s;
+    const th = s.threat;
+    if (!th) return;
+    const c = s.world.cities.find((x) => x.id === th.cityId)!;
+    const tr = TRIBES[th.tribe];
+    await this.zoomTo(c.x, c.y);
+    openPuzzle({
+      theme: c.theme,
+      target: s.rating.r,
+      title: `🛡 ${t('raid.subtitle', { name: c.name ?? '' })}`,
+      subtitle: `${tr.bossIcon} ${t(tr.key)} · ${techById(c.theme).icon} ${t(`theme.${c.theme}`)}`,
+      reward: (r) => (r.solved ? t('puzzle.reward', { stars: puzzleReward(r.clean) }) : ''),
+      onStart: () => store.update((st) => st.threat && (st.threat.started = true)),
+      onDone: async (r) => {
+        await this.backFromPuzzle(c.x, c.y);
+        if (r.solved) {
+          store.update((st) => R.repelThreat(st));
+          toast(t('raid.won', { name: c.name ?? '', tribe: t(tr.key) }), 3500);
+          sfx('levelup');
+          this.reward(c, puzzleReward(r.clean));
+          this.afterChange();
+          return;
+        }
+        store.update((st) => R.loseCity(st));
+        sfx('lose');
+        toast(t('raid.lost', { name: c.name ?? '', tribe: t(tr.key) }), 5000);
+        this.afterChange();
+      },
+    });
   }
 
   // ---------- Desafío diario y modo infinito ----------

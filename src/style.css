@@ -1618,3 +1618,25 @@ body.has-scene .tutorial {
     margin-top: 18px;
   }
 }
+/* Ataque rival */
+.modal.raid {
+  border-top: 8px solid var(--tc, #e53e3e);
+  text-align: center;
+}
+.raid-box h2 {
+  margin: 4px 0 8px;
+  color: var(--tc, #c53030);
+}
+.raid-box .defend-btn {
+  margin-top: 10px;
+  width: 100%;
+}
+.panel .growth {
+  color: #c05621;
+  font-weight: 700;
+}
+.raid-box .raid-by {
+  margin: -4px 0 10px;
+  font-weight: 800;
+  color: var(--tc, #c53030);
+}

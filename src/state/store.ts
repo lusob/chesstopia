@@ -20,6 +20,14 @@ export interface ThemeStats {
 
 export type Pending = { kind: 'puzzle'; rating: number; theme: ThemeId } | { kind: 'battle'; cityId: number };
 
+/** Ataque rival a una de tus ciudades: hay que defenderla con un puzzle al empezar el turno. */
+export interface Threat {
+  cityId: number;
+  tribe: number;
+  /** El puzzle de defensa ya empezó: si se abandona, la ciudad se pierde. */
+  started?: boolean;
+}
+
 export interface GameState {
   version: 1;
   createdAt: number;
@@ -38,6 +46,10 @@ export interface GameState {
   daily: { last: string; streak: number; best: number; tried?: string };
   /** Puzzle o batalla en curso: si se abandona (recarga, cierre), cuenta como derrota. */
   pending: Pending | null;
+  /** Crecimiento de cada tribu rival (sube el ELO de sus jefes). */
+  rivalPower: number[];
+  threat: Threat | null;
+  lastRaidTurn: number;
   achievements: string[];
   lessonsSeen: ThemeId[];
   tutorialStep: number;
@@ -66,6 +78,9 @@ export function newGameState(world: WorldData): GameState {
     seen: [],
     daily: { last: '', streak: 0, best: 0 },
     pending: null,
+    rivalPower: [0, 0, 0, 0, 0],
+    threat: null,
+    lastRaidTurn: 0,
     achievements: [],
     lessonsSeen: [],
     tutorialStep: 0,
