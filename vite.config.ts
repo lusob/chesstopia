@@ -9,22 +9,23 @@ export default defineConfig({
   plugins: [
     VitePWA({
       registerType: 'prompt', // nunca recargar en mitad de una partida
-      includeAssets: ['icon.svg'],
+      includeAssets: ['icon.svg', 'favicon-32.png', 'apple-touch-icon.png'],
       manifest: {
         name: 'ChessTopia',
         short_name: 'ChessTopia',
         description: 'Conquer the world by solving chess puzzles · Conquista el mundo resolviendo puzzles de ajedrez',
         lang: 'en',
-        theme_color: '#2b6cb0',
+        theme_color: '#2b8fd6',
         background_color: '#1a365d',
         display: 'standalone',
         orientation: 'any',
         start_url: '/chesstopia/',
         scope: '/chesstopia/',
         icons: [
-          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any maskable' },
-          { src: 'icon-192.png', sizes: '192x192', type: 'image/png' },
-          { src: 'icon-512.png', sizes: '512x512', type: 'image/png' },
+          { src: 'icon.svg', sizes: 'any', type: 'image/svg+xml', purpose: 'any' },
+          { src: 'icon-192.png', sizes: '192x192', type: 'image/png', purpose: 'any' },
+          { src: 'icon-512.png', sizes: '512x512', type: 'image/png', purpose: 'any' },
+          { src: 'icon-maskable-512.png', sizes: '512x512', type: 'image/png', purpose: 'maskable' },
         ],
       },
       workbox: {
