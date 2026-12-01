@@ -109,6 +109,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
   const renderHelps = () => {
     helpRow.innerHTML = '';
     if (rules.maxHints > 0) helpRow.append(button(`💡 ${t('battle.hint', { n: helps.hint })}`, () => useHint(), 'btn', helps.hint <= 0));
+    if (helps.undo > 0 || helpsIn.undo > 0) helpRow.append(button(`↩ ${t('battle.undo', { n: helps.undo })}`, () => void (!over && undo()), 'btn undo-btn', !canUndo()));
     helpRow.append(
       button(`👁 ${t('battle.threats', { n: helps.threats })}`, () => useThreats(), 'btn', helps.threats <= 0),
       button(`🏳 ${t('battle.resign')}`, async () => {
@@ -126,6 +127,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     h('p', {}, sub),
     h('p', {}, t(final ? 'battle.intro' : 'battle.introSkirmish')),
     h('p', { class: 'muted' }, helpsText(helps)),
+    helps.undo ? null : h('p', { class: 'muted small' }, t('battle.undoHint')),
     helps.time ? h('p', { class: 'muted' }, t('battle.timeBonus', { n: helps.time })) : null,
     h('p', { class: 'muted' }, t('battle.color', { color: t(playerColor === 'w' ? 'puzzle.white' : 'puzzle.black') })),
     h('p', { class: 'stakes' }, `⚠️ ${t('battle.stakes', { unit: t(`unit.${stake}`) })}`),
@@ -162,6 +164,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
   async function engineMove() {
     thinking = true;
     status.textContent = t('battle.thinking');
+    renderHelps();
     const set = engineSettings(tribe, eloOffset);
     const fen = chess.fen();
     let uci = '';
@@ -192,6 +195,30 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     thinking = false;
     if (checkEnd()) return;
     setRich(status, chess.inCheck() ? `⚠️ ${t('battle.check')} ${t('battle.yourTurn')}` : t('battle.yourTurn'));
+    renderHelps();
+  }
+
+  /** Se puede deshacer en tu turno si ya has jugado algo (tu jugada + la respuesta del jefe). */
+  function canUndo() {
+    if (helps.undo <= 0 || thinking || chess.turn() !== playerColor) return false;
+    const hist = chess.history();
+    return hist.length >= 2;
+  }
+
+  /** Quita la respuesta del jefe y tu última jugada. El reloj sigue como estaba. */
+  function undo() {
+    if (!canUndo()) return false;
+    helps.undo--;
+    chess.undo();
+    chess.undo();
+    const last = chess.history({ verbose: true }).at(-1);
+    board.setPosition(chess.fen(), last ? [last.from, last.to] : null);
+    board.setThreats([]);
+    board.setArrows([]);
+    sfx('move');
+    setRich(status, t('battle.undone'));
+    renderHelps();
+    return true;
   }
 
   function checkEnd(): boolean {
@@ -262,6 +289,18 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     sfx('lose');
     const box = h('div', { class: 'battle-end' }, h('div', { class: 'boss-big' }, o === 'draw' ? '🤝' : tribe.bossIcon), reason ? h('p', { class: 'muted' }, reason) : null, h('h2', {}, msg));
     let close = () => {};
+    // Mate (o tablas) en la partida: si te queda un deshacer, puedes volver atrás y seguir
+    if (!reason && chess.isGameOver() && canUndo())
+      box.append(
+        button(`↩ ${t('battle.undo', { n: helps.undo })}`, () => {
+          close();
+          over = false;
+          delete el.dataset.finished;
+          undo();
+          tickStart = performance.now();
+          timer = setInterval(renderClocks, 250);
+        }, 'btn big undo-end-btn'),
+      );
     box.append(button(t('puzzle.continue'), () => (close(), pop(), onDone(o)), 'btn primary big continue-btn'));
     close = modal(box, { dismissable: false });
     el.dataset.finished = o;

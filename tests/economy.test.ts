@@ -26,8 +26,13 @@ describe('economía', () => {
 
   it('las unidades suman ayudas con tope según el tipo de partida', () => {
     const army = [{ type: 'knight' }, { type: 'knight' }, { type: 'queen' }, { type: 'rook' }] as const;
-    expect(battleHelps(army, 'skirmish')).toEqual({ hint: 1, threats: 1, time: 2 });
-    expect(battleHelps(army, 'final')).toEqual({ hint: 0, threats: 1, time: 2 });
+    expect(battleHelps(army, 'skirmish')).toEqual({ hint: 1, threats: 1, time: 2, undo: 1 });
+    expect(battleHelps(army, 'final')).toEqual({ hint: 0, threats: 1, time: 2, undo: 1 });
+  });
+  it('deshacer depende del tamaño del ejército', () => {
+    expect(battleHelps([{ type: 'pawn' }, { type: 'pawn' }]).undo).toBe(0);
+    expect(battleHelps([{ type: 'pawn' }, { type: 'pawn' }, { type: 'pawn' }]).undo).toBe(1);
+    expect(battleHelps(Array.from({ length: 5 }, () => ({ type: 'pawn' as const }))).undo).toBe(2);
   });
   it('las escaramuzas son más rápidas y el jefe juega más flojo', () => {
     expect(BATTLE_RULES.skirmish.minutes).toBeLessThan(BATTLE_RULES.final.minutes);

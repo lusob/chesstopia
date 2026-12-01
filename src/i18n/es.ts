@@ -190,6 +190,10 @@ export const es: Record<string, string> = {
   'help.hint': '💡 {n} pista',
   'help.threats': '👁 {n} amenazas',
   'help.time': '⏱ +{n} min',
+  'help.undo': '↩ {n} deshacer',
+  'battle.undo': 'Deshacer ({n})',
+  'battle.undone': '↩ Jugada deshecha. ¡Piénsalo otra vez!',
+  'battle.undoHint': 'Lleva 3 unidades o más a la batalla para poder deshacer (5 para dos veces)',
   'battle.color': 'Juegas con {color}',
 
   'tech.title': 'Árbol tecnológico',

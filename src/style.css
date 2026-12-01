@@ -1950,3 +1950,6 @@ body.has-scene .tutorial {
     transform: scale(1.1);
   }
 }
+
+/* Deshacer tras un mate: separado de «Continuar» */
+.battle-end .undo-end-btn { margin: 0 10px 8px 0; }

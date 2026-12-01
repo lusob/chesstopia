@@ -108,10 +108,11 @@ async function steps(name, page, errors) {
     const c = s.world.cities.find((x) => x.capital && x.tribe === 0);
     store.update((st) => {
       const N = st.world.size;
-      const spot = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]
+      const spots = [[0, 1], [1, 0], [0, -1], [-1, 0], [1, 1], [-1, -1], [1, -1], [-1, 1]]
         .map(([dx, dy]) => ({ x: c.x + dx, y: c.y + dy }))
-        .find((p) => p.x >= 0 && p.y >= 0 && p.x < N && p.y < N && st.world.terrain[p.y * N + p.x] !== 'water' && !st.world.cities.some((q) => q.x === p.x && q.y === p.y));
-      st.units.push({ id: 999, type: 'queen', x: spot.x, y: spot.y, moved: false });
+        .filter((p) => p.x >= 0 && p.y >= 0 && p.x < N && p.y < N && st.world.terrain[p.y * N + p.x] !== 'water' && !st.world.cities.some((q) => q.x === p.x && q.y === p.y) && !st.units.some((u) => u.x === p.x && u.y === p.y));
+      // Tres unidades: dan un «deshacer»
+      ['queen', 'pawn', 'pawn'].forEach((type, i) => st.units.push({ id: 999 - i, type, x: spots[i].x, y: spots[i].y, moved: false }));
       for (let dy = -2; dy <= 2; dy++) for (let dx = -2; dx <= 2; dx++) {
         const i = (c.y + dy) * N + (c.x + dx);
         if (c.x + dx >= 0 && c.y + dy >= 0 && c.x + dx < N && c.y + dy < N && !st.revealed.includes(i)) st.revealed.push(i);
@@ -142,6 +143,14 @@ async function steps(name, page, errors) {
   await clickSquare(page, mv.slice(2, 4));
   await page.waitForFunction((n) => window.__ct.battle.chess.history().length >= n + 2, before, { timeout: 30000 });
   await page.screenshot({ path: `${OUT}/${name}-5-battle.png` });
+  // Deshacer: vuelve a la posición de antes de tu jugada y se gasta
+  const undoBtn = page.locator('.battle-scene .undo-btn');
+  await page.waitForFunction(() => !document.querySelector('.battle-scene .undo-btn')?.disabled, null, { timeout: 10000 });
+  await undoBtn.click();
+  const after = await page.evaluate(() => window.__ct.battle.chess.history().length);
+  if (after !== before) throw new Error(`${name}: deshacer dejó ${after} jugadas, esperaba ${before}`);
+  if (!(await undoBtn.isDisabled())) throw new Error(`${name}: el deshacer debería quedar gastado`);
+  await page.screenshot({ path: `${OUT}/${name}-6-undo.png` });
 
   if (errors.length) throw new Error(`${name}: errores en la página:\n${errors.join('\n')}`);
   console.log(`✔ ${name}: puzzle resuelto, pueblo capturado y el jefe respondió (${mv})`);

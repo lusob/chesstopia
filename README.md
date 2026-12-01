@@ -20,7 +20,8 @@ No accounts, no ads, no server: it is a static site (GitHub Pages) and works off
 - **City upgrades**: a harder puzzle (once per city per turn). Higher levels give more ★.
 - **Tech** (🧠): every tech is a puzzle theme with a lesson and practice.
 - **Units**: recruited in your cities with ★. They explore the fog and give **helps in battle**
-  (♞ hint in skirmishes, ♝ show threats, ♜ +1 min on the clock, ♛ threats + time).
+  (♞ hint in skirmishes, ♝ show threats, ♜ +1 min on the clock, ♛ threats + time). A big army
+  also gives **undo**: 3 units around the city = 1 take-back, 5 = 2 (it even works after getting mated).
 - **Rival tribes play too**: every few turns they take free villages or grow their cities, and each
   time their bosses get stronger (up to +150 ELO), so waiting has a cost. From turn 8 they may raid one
   of your cities: solve a defense puzzle or lose it (win it back in a skirmish). A unit inside or next

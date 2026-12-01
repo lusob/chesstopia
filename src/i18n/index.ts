@@ -48,7 +48,7 @@ export function t(key: string, vars?: Record<string, string | number>): string {
 }
 
 /** Texto con las ayudas de una batalla (solo las que hay). */
-export function helpsText(h: { hint: number; threats: number; time: number }): string {
-  const list = (['hint', 'threats', 'time'] as const).filter((k) => h[k] > 0).map((k) => t(`help.${k}`, { n: h[k] }));
+export function helpsText(h: { hint: number; threats: number; time: number; undo?: number }): string {
+  const list = (['hint', 'threats', 'time', 'undo'] as const).filter((k) => (h[k] ?? 0) > 0).map((k) => t(`help.${k}`, { n: h[k] ?? 0 }));
   return list.length ? t('battle.helps', { list: list.join(' · ') }) : t('battle.noHelps');
 }

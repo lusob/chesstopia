@@ -73,6 +73,7 @@ export interface Helps {
   hint: number; // el motor enseña la mejor jugada (solo escaramuzas)
   threats: number; // marca tus piezas en peligro (enseña sin resolver)
   time: number; // minutos extra de reloj
+  undo: number; // deshacer tu última jugada (y la respuesta del jefe): lo da el tamaño del ejército
 }
 
 export interface UnitDef {
@@ -80,7 +81,7 @@ export interface UnitDef {
   cost: number;
   move: number;
   reveal: number;
-  helps: Helps;
+  helps: Omit<Helps, 'undo'>;
   piece: 'p' | 'n' | 'b' | 'r' | 'q';
 }
 
@@ -91,6 +92,10 @@ export const UNITS: Record<UnitType, UnitDef> = {
   rook: { type: 'rook', cost: 6, move: 1, reveal: 1, helps: { hint: 0, threats: 0, time: 1 }, piece: 'r' },
   queen: { type: 'queen', cost: 10, move: 3, reveal: 2, helps: { hint: 0, threats: 1, time: 1 }, piece: 'q' },
 };
+
+/** Deshacer: 1 con un ejército de 3 unidades, 2 con 5 o más. */
+export const UNDO_ARMY = [3, 5] as const;
+export const undoFor = (armySize: number) => UNDO_ARMY.filter((n) => armySize >= n).length;
 
 export const maxUnits = (ownedCities: number) => 2 + ownedCities;
 
@@ -116,7 +121,7 @@ export function battleHelps(units: readonly { type: UnitType }[], kind: BattleKi
     }),
     { hint: 0, threats: 0, time: 0 },
   );
-  return { hint: Math.min(sum.hint, r.maxHints), threats: Math.min(sum.threats, r.maxThreats), time: Math.min(sum.time, r.maxTime) };
+  return { hint: Math.min(sum.hint, r.maxHints), threats: Math.min(sum.threats, r.maxThreats), time: Math.min(sum.time, r.maxTime), undo: undoFor(units.length) };
 }
 
 /** Recompensa de una victoria: crece con el ELO del rival (y más en las batallas finales). */

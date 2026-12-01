@@ -190,6 +190,10 @@ export const en: Record<string, string> = {
   'help.hint': '💡 {n} hint',
   'help.threats': '👁 {n} threats',
   'help.time': '⏱ +{n} min',
+  'help.undo': '↩ {n} undo',
+  'battle.undo': 'Undo ({n})',
+  'battle.undone': '↩ Move taken back. Think again!',
+  'battle.undoHint': 'Bring 3 or more units to the battle to get an undo (5 for two)',
   'battle.color': 'You play {color}',
 
   'tech.title': 'Tech tree',
