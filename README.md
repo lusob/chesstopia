@@ -27,6 +27,9 @@ No accounts, no ads, no server: it is a static site (GitHub Pages) and works off
   to a city defends it on its own.
 - **Buildings** (★, per city): lookout (see farther), port (coastal cities: units embark and sail as
   boats, up to 3 tiles, then land), walls (the city defends itself from raids) and market (+2 ★/turn).
+- **The sea**: islets with advanced villages and ruins reachable only by boat, shipwrecks with a one-shot
+  treasure puzzle (★ + 💎), a lighthouse in each corner (+1 💎 when you sail next to it) and trade
+  routes (two of your ports joined by sea: +2 ★/turn each).
   Cities grow from a couple of houses to a packed town with towers and a monument.
 - **Ruins and master towers**: one-shot surprise puzzles with rewards (★, 💎, map).
 - **Battles**: put a unit next to a rival city and challenge the tribe. The tougher the boss, the

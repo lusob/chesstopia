@@ -2,7 +2,7 @@
 import { Application, Container, Graphics, Sprite, Text } from 'pixi.js';
 import type { GameState } from '../state/store';
 import { fromScreen, toScreen, diamond, TILE_H, TILE_W } from './iso';
-import { drawBoat, drawCity, drawCloud, drawDecoration, drawFoam, drawForest, drawMountain, drawRuin, drawTile, drawTower, drawWaves, iconTexture, loadIconTexture, unitSprite, unitTexture } from './sprites';
+import { drawBoat, drawCity, drawCloud, drawDecoration, drawFoam, drawForest, drawMountain, drawLighthouse, drawRuin, drawTile, drawTower, drawWreck, drawWaves, iconTexture, loadIconTexture, unitSprite, unitTexture } from './sprites';
 import { climateMap, TRIBE_CLIMATE, type Climate } from './climate';
 import { EMOJI_ICON } from '../assets/icons';
 import { TECHS } from '../progression/techTree';
@@ -244,10 +244,20 @@ export class MapView {
       if (fresh.has(c.y * N + c.x)) this.popIn(g, p, 200 + Math.random() * 300);
     }
     for (const site of s.world.sites) {
-      if ((site.used && site.kind === 'ruin') || !vis(site.x, site.y)) continue;
+      if ((site.used && (site.kind === 'ruin' || site.kind === 'wreck')) || !vis(site.x, site.y)) continue;
       const p = toScreen(site.x, site.y);
-      const g = site.kind === 'ruin' ? drawRuin(p.x, p.y) : drawTower(p.x, p.y);
-      if (site.used) g.alpha = 0.55;
+      let g: Container =
+        site.kind === 'ruin' ? drawRuin(p.x, p.y) : site.kind === 'wreck' ? drawWreck(p.x, p.y) : site.kind === 'lighthouse' ? drawLighthouse(p.x, p.y, site.used) : drawTower(p.x, p.y);
+      if (site.kind === 'wreck') {
+        // El pecio, algo más grande (se envuelve para que la animación de aparición no pierda la escala)
+        const wrap = new Container();
+        g.pivot.set(p.x, p.y);
+        g.position.set(p.x, p.y);
+        g.scale.set(1.35);
+        wrap.addChild(g);
+        g = wrap;
+      }
+      if (site.used && site.kind === 'tower') g.alpha = 0.55;
       g.zIndex = p.y;
       this.objLayer.addChild(g);
       if (fresh.has(site.y * N + site.x)) this.popIn(g, p, 250);

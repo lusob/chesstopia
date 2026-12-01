@@ -20,10 +20,11 @@ describe('generación de mapa', () => {
       expect(caps.filter((c) => c.owner === 'player')).toHaveLength(1);
       expect(caps.filter((c) => c.owner !== 'player')).toHaveLength(TRIBES.length);
       expect(w.cities.filter((c) => !c.capital).length).toBeGreaterThanOrEqual(12);
-      // Todo sobre tierra y sin solapes
+      // Todo sobre tierra (salvo pecios y faros, en el mar) y sin solapes
       const spots = new Set<string>();
       for (const c of [...w.cities, ...w.sites]) {
-        expect(at(c.x, c.y)).not.toBe('water');
+        const sea = 'kind' in c && (c.kind === 'wreck' || c.kind === 'lighthouse');
+        expect(at(c.x, c.y) === 'water').toBe(sea);
         const k = `${c.x},${c.y}`;
         expect(spots.has(k)).toBe(false);
         spots.add(k);
@@ -53,7 +54,20 @@ describe('generación de mapa', () => {
           q.push([nx, ny]);
         }
       }
-      expect(seen.size).toBe(w.terrain.filter((t) => t !== 'water').length);
+      // La tierra que no se alcanza andando son islotes: cada casilla junto a un pueblo de islote
+      // y separada de la isla grande por mar (solo se llega en barco)
+      const islets: number[] = [];
+      w.terrain.forEach((t, i) => t !== 'water' && !seen.has(i) && islets.push(i));
+      const isletVillages = w.cities.filter((c) => islets.includes(c.y * w.size + c.x));
+      expect(isletVillages.length).toBeGreaterThanOrEqual(2);
+      for (const i of islets) {
+        const x = i % w.size;
+        const y = (i - x) / w.size;
+        expect(isletVillages.some((c) => dist(c, { x, y }) <= 1)).toBe(true);
+        for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) expect(seen.has((y + dy) * w.size + x + dx)).toBe(false);
+      }
+      expect(w.sites.filter((x) => x.kind === 'lighthouse')).toHaveLength(4);
+      expect(w.sites.filter((x) => x.kind === 'wreck').length).toBeGreaterThanOrEqual(2);
     });
   }
 

@@ -28,7 +28,7 @@ export interface Site {
   id: number;
   x: number;
   y: number;
-  kind: 'ruin' | 'tower';
+  kind: 'ruin' | 'tower' | 'wreck' | 'lighthouse';
   used: boolean;
   attemptTurn?: number;
 }
@@ -39,6 +39,8 @@ export interface WorldData {
   terrain: Terrain[]; // size*size
   cities: City[];
   sites: Site[];
+  /** Ya tiene islotes, pecios y faros (v0.7). */
+  sea?: boolean;
 }
 
 export function mulberry32(seed: number): () => number {
@@ -74,7 +76,8 @@ function valueNoise(size: number, cell: number, rand: () => number): (x: number,
 export const dist = (a: { x: number; y: number }, b: { x: number; y: number }) =>
   Math.max(Math.abs(a.x - b.x), Math.abs(a.y - b.y));
 
-export function generateWorld(seed: number, size = 18): WorldData {
+/** `size`: casillas del mapa; `island`: tamaño de la isla grande (el resto es océano con islotes). */
+export function generateWorld(seed: number, size = 22, island = 18): WorldData {
   const rand = mulberry32(seed);
   const n1 = valueNoise(size, 5, rand);
   const n2 = valueNoise(size, 2.5, rand);
@@ -83,7 +86,7 @@ export function generateWorld(seed: number, size = 18): WorldData {
   const terrain: Terrain[] = [];
   for (let y = 0; y < size; y++) {
     for (let x = 0; x < size; x++) {
-      const d = Math.hypot(x - c, y - c) / (size / 2); // 0 centro, 1 borde
+      const d = Math.hypot(x - c, y - c) / (island / 2); // 0 centro, 1 borde de la isla
       const h = n1(x, y) * 0.65 + n2(x, y) * 0.35 - d * d * 0.9 + 0.32;
       let t: Terrain;
       if (h < 0.18 || x === 0 || y === 0 || x === size - 1 || y === size - 1) t = 'water';
@@ -208,5 +211,105 @@ export function generateWorld(seed: number, size = 18): WorldData {
     sites.push({ id: sid++, ...p, kind: i < 6 ? 'ruin' : 'tower', used: false });
   }
 
-  return { seed, size, terrain, cities, sites };
+  const w: WorldData = { seed, size, terrain, cities, sites };
+  addSea(w);
+  return w;
+}
+
+/**
+ * Contenido marino: islotes con pueblo (y a veces ruinas) solo alcanzables en barco, pecios con
+ * tesoro y un faro en cada esquina. Usa su propio generador para no alterar el resto del mapa, y
+ * nunca toca casillas de `avoid` (lo ya descubierto en partidas antiguas).
+ */
+export function addSea(w: WorldData, avoid: ReadonlySet<number> = new Set()) {
+  if (w.sea) return;
+  w.sea = true;
+  const N = w.size;
+  const rand = mulberry32(w.seed * 7 + 1013);
+  const idx = (x: number, y: number) => y * N + x;
+  const inner = (x: number, y: number, m: number) => x >= m && y >= m && x < N - m && y < N - m;
+  // Distancia (en casillas, 8 vecinos) a la tierra original
+  const landDist = new Int32Array(N * N).fill(99);
+  const q: number[] = [];
+  for (let i = 0; i < N * N; i++) if (w.terrain[i] !== 'water') {
+    landDist[i] = 0;
+    q.push(i);
+  }
+  for (let h = 0; h < q.length; h++) {
+    const i = q[h];
+    const x = i % N;
+    const y = (i - x) / N;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (nx < 0 || ny < 0 || nx >= N || ny >= N) continue;
+        const j = idx(nx, ny);
+        if (landDist[j] > landDist[i] + 1) {
+          landDist[j] = landDist[i] + 1;
+          q.push(j);
+        }
+      }
+  }
+  const corners = [
+    { x: 1, y: 1 },
+    { x: N - 2, y: 1 },
+    { x: 1, y: N - 2 },
+    { x: N - 2, y: N - 2 },
+  ];
+  const busy = new Set<number>(corners.map((c) => idx(c.x, c.y)));
+  for (const c of w.cities) busy.add(idx(c.x, c.y));
+  for (const c of w.sites) busy.add(idx(c.x, c.y));
+  const ok = (x: number, y: number) => !avoid.has(idx(x, y)) && !busy.has(idx(x, y)) && w.terrain[idx(x, y)] === 'water';
+  const shuffle = <T,>(a: T[]) => {
+    for (let i = a.length - 1; i > 0; i--) {
+      const j = Math.floor(rand() * (i + 1));
+      [a[i], a[j]] = [a[j], a[i]];
+    }
+    return a;
+  };
+  const water = shuffle(Array.from({ length: N * N }, (_, i) => ({ x: i % N, y: Math.floor(i / N) })).filter((p) => ok(p.x, p.y)));
+
+  // Islotes: 2–3 grupos de 2–4 casillas, separados de la isla grande por al menos una casilla de mar
+  const byTier: ThemeId[][] = Array.from({ length: MAX_TIER + 1 }, (_, t) => TECHS.filter((x) => x.tier === t).map((x) => x.id));
+  let cid = Math.max(...w.cities.map((c) => c.id)) + 1;
+  let sid = Math.max(-1, ...w.sites.map((c) => c.id)) + 1;
+  const islets: { x: number; y: number }[] = [];
+  for (const minD of [4, 3, 2]) {
+    for (const p of water) {
+      if (islets.length >= (minD === 2 ? 2 : 3)) break;
+      if (landDist[idx(p.x, p.y)] < minD || !inner(p.x, p.y, 2) || islets.some((o) => dist(o, p) < 5) || corners.some((o) => dist(o, p) < 3)) continue;
+      const tiles = [p];
+      const around = shuffle([[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]);
+      const want = 1 + Math.floor(rand() * 3);
+      for (const [dx, dy] of around) {
+        if (tiles.length > want) break;
+        const t = { x: p.x + dx, y: p.y + dy };
+        if (inner(t.x, t.y, 1) && ok(t.x, t.y) && landDist[idx(t.x, t.y)] >= 2 && corners.every((o) => dist(o, t) >= 2)) tiles.push(t);
+      }
+      if (tiles.length < 2) continue;
+      for (const t of tiles) {
+        w.terrain[idx(t.x, t.y)] = rand() < 0.25 && t !== p ? 'forest' : 'grass';
+        busy.add(idx(t.x, t.y));
+      }
+      islets.push(p);
+      // Pueblo en el centro, con un tema avanzado (premio por llegar hasta allí)
+      const pool = byTier[Math.max(1, MAX_TIER - (islets.length % 2))];
+      w.cities.push({ id: cid++, x: p.x, y: p.y, owner: null, level: 1, theme: pool[Math.floor(rand() * pool.length)], capital: false, tribe: null, upgradedTurn: -1, name: null });
+      if (islets.length !== 2) w.sites.push({ id: sid++, ...tiles[1], kind: 'ruin', used: false });
+    }
+  }
+
+  // Pecios: 3 barcos hundidos en mar abierto
+  const wrecks: { x: number; y: number }[] = [];
+  for (const p of water) {
+    if (wrecks.length >= 3) break;
+    if (!ok(p.x, p.y) || landDist[idx(p.x, p.y)] < 2 || !inner(p.x, p.y, 1) || [...wrecks, ...islets].some((o) => dist(o, p) < 4)) continue;
+    busy.add(idx(p.x, p.y));
+    wrecks.push(p);
+    w.sites.push({ id: sid++, ...p, kind: 'wreck', used: false });
+  }
+
+  // Faros en las cuatro esquinas
+  for (const c of corners) if (w.terrain[idx(c.x, c.y)] === 'water' && !w.sites.some((s) => s.x === c.x && s.y === c.y)) w.sites.push({ id: sid++, ...c, kind: 'lighthouse', used: false });
 }

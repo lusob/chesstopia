@@ -15,6 +15,11 @@ export const CITY_BUILDINGS: Record<BuildingId, { cost: number; icon: string }> 
 export const MARKET_BONUS = 2;
 /** Alcance de una unidad embarcada. */
 export const BOAT_MOVE = 3;
+/** Ruta comercial: cada ciudad con puerto conectada por mar con otro puerto tuyo gana esto por turno. */
+export const TRADE_BONUS = 2;
+/** Premios del mar: faro (al llegar) y pecio (al resolver su puzzle). */
+export const LIGHTHOUSE_GEMS = 1;
+export const WRECK_GEMS = 1;
 
 /** ★ por turno de una ciudad según su nivel (y su mercado). */
 export function cityIncome(level: number, capital: boolean, buildings: readonly string[] = []): number {

@@ -4,7 +4,7 @@ import { store, type Unit } from '../state/store';
 import * as W from '../world/world';
 import * as R from '../world/rivals';
 import { dist, mulberry32, type City, type Site } from '../world/mapgen';
-import { battleHelps, battleReward, BATTLE_RULES, CITY_BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type BuildingId, type UnitType } from '../progression/economy';
+import { battleHelps, battleReward, WRECK_GEMS, BATTLE_RULES, CITY_BUILDINGS, cityIncome, difficultyOffset, MAX_CITY_LEVEL, maxUnits, puzzleReward, UNITS, type BattleKind, type BuildingId, type UnitType } from '../progression/economy';
 import { PLAYER_COLOR, PLAYER_COLOR_CSS, TRIBES } from '../progression/rivals';
 import { pieceDataUrl } from '../assets/pieces';
 import { techById, type ThemeId } from '../progression/techTree';
@@ -17,6 +17,8 @@ import { wait } from '../render/tween';
 import { openPuzzle, type PuzzleResult } from './scenes/puzzle';
 import { openBattle } from './scenes/battle';
 import { depth, onDepthChange } from './router';
+
+const SITE_ICON: Record<Site['kind'], string> = { ruin: '🏛', tower: '🗼', wreck: '⚓', lighthouse: '🗼' };
 
 export class Game {
   view!: MapView;
@@ -77,7 +79,13 @@ export class Game {
         const from = { x: u.x, y: u.y };
         const path = W.movePath(s, u, x, y);
         let fresh: number[] | null = null;
-        store.update((st) => (fresh = W.moveUnit(st, u.id, x, y)));
+        let lit: Site[] = [];
+        store.update((st) => {
+          fresh = W.moveUnit(st, u.id, x, y);
+          const lh = W.claimLighthouses(st, x, y);
+          lit = lh.lit;
+          if (fresh) fresh.push(...lh.fresh);
+        });
         haptic(10);
         this.selectedUnit = null;
         this.view.showTargets([]);
@@ -91,6 +99,11 @@ export class Game {
           this.view.select({ x, y });
           this.afterChange(fresh ?? []);
           this.info(x, y, false);
+          for (const l of lit) {
+            sfx('solved');
+            this.view.celebrateCity(l.x, l.y, 0xf6e05e);
+            toast(`🗼 ${t('lighthouse.lit')}`, 3200);
+          }
         });
         return;
       }
@@ -170,8 +183,12 @@ export class Game {
         h('h3', {}, `${c.capital ? '👑' : '🏘'} ${t('tile.cityName', { name: c.name ?? '', level: c.level })}`),
         h('p', { class: 'muted small' }, c.capital && c.tribe === null ? t('tile.capital', { level: c.level }) : c.capital ? t('tile.formerCapital', { tribe: t(TRIBES[c.tribe!].key) }) : `${t('tile.cityOf')} · ${t('tile.challenge', { theme: t(`theme.${c.theme}`) })}`),
         h('div', { class: 'pips', style: `--pip:${PLAYER_COLOR_CSS}` }, ...Array.from({ length: MAX_CITY_LEVEL }, (_, i) => h('i', { class: i < c.level ? 'on' : '' }))),
-        h('p', { class: 'muted' }, t('hud.income', { n: cityIncome(c.level, c.capital, c.buildings) })),
+        h('p', { class: 'muted' }, t('hud.income', { n: cityIncome(c.level, c.capital, c.buildings) + W.cityTrade(s, c) })),
       );
+      if (W.hasBuilding(c, 'port')) {
+        const partners = W.tradePartners(s, c);
+        p.append(h('p', { class: partners.length ? 'good small' : 'muted small' }, partners.length ? `⚓ ${t('trade.route', { n: W.cityTrade(s, c), cities: partners.map((o) => o.name).join(', ') })}` : `⚓ ${t('trade.none')}`));
+      }
       const up = W.canUpgrade(s, c);
       p.append(
         button(
@@ -233,9 +250,11 @@ export class Game {
     return h(
       'div',
       { class: 'panel' },
-      h('h3', {}, site.kind === 'ruin' ? `🏛 ${t('tile.ruin')}` : `🗼 ${t('tile.tower')}`),
-      h('p', { class: 'muted' }, st === 'used' ? t('tile.used') : st === 'far' ? t('why.siteFar') : st === 'rest' ? `⏳ ${t('why.rest')}` : site.kind === 'ruin' ? t('ruin.once') : ''),
-      button(`🔎 ${t('act.explore')}`, () => this.explore(site), 'btn primary explore-btn', st !== 'ok'),
+      h('h3', {}, `${SITE_ICON[site.kind]} ${t(`tile.${site.kind}`)}`),
+      site.kind === 'lighthouse'
+        ? h('p', { class: 'muted' }, site.used ? t('lighthouse.used') : t('lighthouse.desc'))
+        : h('p', { class: 'muted' }, st === 'used' ? t('tile.used') : st === 'far' ? t(site.kind === 'wreck' ? 'wreck.far' : 'why.siteFar') : st === 'rest' ? `⏳ ${t('why.rest')}` : site.kind === 'ruin' ? t('ruin.once') : site.kind === 'wreck' ? t('wreck.once') : ''),
+      site.kind === 'lighthouse' ? null : button(`🔎 ${t('act.explore')}`, () => this.explore(site), 'btn primary explore-btn', st !== 'ok'),
     );
   }
 
@@ -324,6 +343,8 @@ export class Game {
     this.afterChange(fresh);
     this.view.celebrateCity(c.x, c.y, PLAYER_COLOR);
     toast(t('build.built', { name: t(`build.${b}`), city: c.name ?? '' }), 2600);
+    const partners = b === 'port' ? W.tradePartners(store.s, c) : [];
+    if (partners.length) setTimeout(() => toast(`⚓ ${t('trade.new', { a: c.name ?? '', b: partners[0].name ?? '' })}`, 3500), 1200);
     this.info(c.x, c.y, false);
   }
 
@@ -348,7 +369,7 @@ export class Game {
     openPuzzle({
       theme,
       target: this.puzzleTarget(isTower ? 'tower' : 'ruin'),
-      title: isTower ? t('tile.tower') : t('tile.ruin'),
+      title: t(`tile.${site.kind}`),
       subtitle: t(`theme.${theme}`),
       onStart: () =>
         store.update((st) => {
@@ -360,7 +381,7 @@ export class Game {
       onDone: async (r) => {
         await this.backFromPuzzle(site.x, site.y);
         if (!r.solved) {
-          toast(t(isTower ? 'why.rest' : 'ruin.collapsed'), 3000);
+          toast(t(isTower ? 'why.rest' : site.kind === 'wreck' ? 'wreck.sunk' : 'ruin.collapsed'), 3000);
           this.refresh();
           return;
         }
@@ -370,7 +391,11 @@ export class Game {
         store.update((st) => {
           const sv = st.world.sites.find((x) => x.id === site.id)!;
           sv.used = true;
-          if (isTower) {
+          if (site.kind === 'wreck') {
+            stars = 3 + Math.floor(mulberry32(st.turn * 17 + site.id)() * 4);
+            st.gems += WRECK_GEMS;
+            msg = t('wreck.reward', { n: stars });
+          } else if (isTower) {
             st.gems += 2;
             fresh = W.revealAround(st, site.x, site.y, 4);
             msg = t('tower.reward');
@@ -446,7 +471,7 @@ export class Game {
     store.update((s) => (inc = W.endTurn(s)));
     this.refresh();
     for (const c of W.playerCities(store.s)) {
-      flyStars(this.view.screenPos(c.x, c.y), Math.min(4, cityIncome(c.level, c.capital, c.buildings)));
+      flyStars(this.view.screenPos(c.x, c.y), Math.min(4, cityIncome(c.level, c.capital, c.buildings) + W.cityTrade(store.s, c)));
       await wait(60);
     }
     sfx('star');

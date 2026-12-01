@@ -521,6 +521,63 @@ export function drawTower(cx: number, cy: number): Graphics {
   return g;
 }
 
+/** Barco hundido: casco inclinado medio sumergido, mástil roto y un destello de tesoro. */
+export function drawWreck(cx: number, cy: number): Graphics {
+  const g = new Graphics();
+  // Remolino de agua oscura alrededor
+  g.ellipse(cx, cy + 4, 34, 15).fill({ color: 0x1b5f93, alpha: 0.35 });
+  g.ellipse(cx, cy + 4, 34, 15).stroke({ width: 2, color: 0xffffff, alpha: 0.35 });
+  // Casco (inclinado hacia la derecha), cara iluminada y cara en sombra
+  g.poly([cx - 26, cy - 6, cx + 6, cy - 14, cx + 18, cy + 4, cx - 14, cy + 10]).fill({ color: 0x9a6a3c });
+  g.poly([cx + 6, cy - 14, cx + 24, cy - 6, cx + 18, cy + 4]).fill({ color: 0x6e4724 });
+  g.poly([cx - 26, cy - 6, cx + 6, cy - 14, cx + 8, cy - 10, cx - 22, cy - 2]).fill({ color: 0xc28a52 });
+  g.rect(cx - 14, cy - 4, 4, 3).fill({ color: 0x3b2614 });
+  g.rect(cx - 4, cy - 6, 4, 3).fill({ color: 0x3b2614 });
+  // Mástil roto y vela rasgada
+  g.poly([cx - 4, cy - 10, cx - 1, cy - 11, cx - 14, cy - 44, cx - 17, cy - 43]).fill({ color: 0x5c3b1f });
+  g.poly([cx - 15, cy - 40, cx - 2, cy - 32, cx - 7, cy - 24, cx - 11, cy - 28, cx - 12, cy - 22]).fill({ color: 0xeadfc8 });
+  g.poly([cx - 2, cy - 32, cx + 2, cy - 27, cx - 7, cy - 24]).fill({ color: 0xc9bca0 });
+  // Agua que tapa la parte baja del casco
+  g.poly([cx - 30, cy + 2, cx + 26, cy - 2, cx + 30, cy + 8, cx - 26, cy + 14]).fill({ color: 0x2f92d6, alpha: 0.75 });
+  g.ellipse(cx - 6, cy + 5, 14, 3).fill({ color: 0xffffff, alpha: 0.45 });
+  // Cofre y destello
+  g.rect(cx + 8, cy - 6, 9, 6).fill({ color: 0x8b5a2b });
+  g.rect(cx + 8, cy - 8, 9, 3).fill({ color: 0xf6c343 });
+  g.poly([cx + 21, cy - 20, cx + 23, cy - 14, cx + 29, cy - 12, cx + 23, cy - 10, cx + 21, cy - 4, cx + 19, cy - 10, cx + 13, cy - 12, cx + 19, cy - 14]).fill({ color: 0xfff3b0 });
+  return g;
+}
+
+/** Faro en un peñasco: torre a rayas; con la lámpara apagada o encendida (con rayos de luz). */
+export function drawLighthouse(cx: number, cy: number, lit: boolean): Graphics {
+  const g = new Graphics();
+  // Peñasco
+  g.poly([cx - 26, cy + 2, cx - 10, cy - 8, cx + 14, cy - 8, cx + 26, cy + 2, cx + 12, cy + 12, cx - 14, cy + 12]).fill({ color: 0x7b8794 });
+  g.poly([cx - 26, cy + 2, cx - 10, cy - 8, cx, cy - 2, cx - 14, cy + 12]).fill({ color: 0x9aa5b1 });
+  g.ellipse(cx, cy + 12, 30, 6).fill({ color: 0xffffff, alpha: 0.4 });
+  // Torre troncocónica a rayas (luz a la izquierda)
+  const band = (y0: number, y1: number, red: boolean) => {
+    const w0 = 8 + (y0 - (cy - 58)) * 0.08;
+    const w1 = 8 + (y1 - (cy - 58)) * 0.08;
+    g.poly([cx - w0, y0, cx, y0, cx, y1, cx - w1, y1]).fill({ color: red ? 0xe53e3e : 0xffffff });
+    g.poly([cx, y0, cx + w0, y0, cx + w1, y1, cx, y1]).fill({ color: red ? 0xb83232 : 0xd5dde7 });
+  };
+  for (let i = 0; i < 4; i++) band(cy - 58 + i * 13, cy - 45 + i * 13, i % 2 === 0);
+  // Galería y lámpara
+  g.rect(cx - 12, cy - 61, 24, 4).fill({ color: 0x2d3748 });
+  if (lit) {
+    for (const [len, a] of [[64, 0.25], [44, 0.45]] as const) {
+      g.poly([cx, cy - 68, cx - len, cy - 68 - len * 0.28, cx - len, cy - 68 + len * 0.22]).fill({ color: 0xffd84a, alpha: a });
+      g.poly([cx, cy - 68, cx + len, cy - 68 - len * 0.28, cx + len, cy - 68 + len * 0.22]).fill({ color: 0xffd84a, alpha: a });
+    }
+    g.circle(cx, cy - 68, 16).fill({ color: 0xffe066, alpha: 0.45 });
+  }
+  g.rect(cx - 7, cy - 74, 14, 13).fill({ color: lit ? 0xffe066 : 0x4a5568 });
+  g.rect(cx - 7, cy - 74, 5, 13).fill({ color: lit ? 0xfff7c2 : 0x718096 });
+  g.poly([cx - 10, cy - 74, cx, cy - 84, cx + 10, cy - 74]).fill({ color: 0xc53030 });
+  g.poly([cx, cy - 84, cx + 10, cy - 74, cx, cy - 74]).fill({ color: 0x9b2c2c });
+  return g;
+}
+
 export function drawCloud(cx: number, cy: number, seed: number): Graphics {
   const g = new Graphics();
   const r = (k: number) => ((Math.sin(seed * 12.9898 + k * 78.233) * 43758.5453) % 1 + 1) % 1;

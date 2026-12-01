@@ -3,7 +3,7 @@ import { generateWorld } from '../src/world/mapgen';
 import { newGameState } from '../src/state/store';
 import * as W from '../src/world/world';
 import * as R from '../src/world/rivals';
-import { BOAT_MOVE, cityIncome, CITY_BUILDINGS, MARKET_BONUS, turnIncome } from '../src/progression/economy';
+import { BOAT_MOVE, cityIncome, CITY_BUILDINGS, LIGHTHOUSE_GEMS, MARKET_BONUS, TRADE_BONUS, turnIncome } from '../src/progression/economy';
 
 const fresh = (seed = 42) => {
   const s = newGameState(generateWorld(seed));
@@ -81,3 +81,37 @@ describe('edificios', () => {
     expect(R.guarded(s, c)).toBe(true);
   });
 });
+
+describe('el mar', () => {
+  it('dos puertos unidos por mar abren una ruta comercial (+★ en cada uno)', () => {
+    const s = fresh();
+    const coast = s.world.cities.filter((x) => !x.capital && W.isCoastal(s, x));
+    const [a, b] = coast;
+    for (const c of [a, b]) {
+      c.owner = 'player';
+      c.name = `P${c.id}`;
+    }
+    const before = W.income(s);
+    s.stars = 100;
+    W.build(s, a.id, 'port');
+    expect(W.cityTrade(s, a)).toBe(0);
+    expect(W.income(s)).toBe(before);
+    W.build(s, b.id, 'port');
+    expect(W.tradePartners(s, a).map((c) => c.id)).toEqual([b.id]);
+    expect(W.income(s)).toBe(before + 2 * TRADE_BONUS);
+  });
+
+  it('llegar junto a un faro lo enciende una vez: +💎 y revela el mar', () => {
+    const s = fresh();
+    const lh = s.world.sites.find((x) => x.kind === 'lighthouse')!;
+    s.revealed = [];
+    const gems = s.gems;
+    const r = W.claimLighthouses(s, lh.x + 1, lh.y);
+    expect(r.lit).toHaveLength(1);
+    expect(s.gems).toBe(gems + LIGHTHOUSE_GEMS);
+    expect(r.fresh.length).toBeGreaterThan(0);
+    expect(W.claimLighthouses(s, lh.x, lh.y).lit).toHaveLength(0);
+    expect(s.gems).toBe(gems + LIGHTHOUSE_GEMS);
+  });
+});
+

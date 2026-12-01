@@ -3,7 +3,7 @@ import type { GameState, Unit } from '../state/store';
 import { dist, type City, type Site } from './mapgen';
 import { makeCityName, type Lang } from './names';
 import { canResearch, TECHS, type ThemeId } from '../progression/techTree';
-import { BOAT_MOVE, CITY_BUILDINGS, cityIncome, maxUnits, MAX_CITY_LEVEL, techCost, turnIncome, UNITS, type BuildingId, type UnitType } from '../progression/economy';
+import { BOAT_MOVE, LIGHTHOUSE_GEMS, TRADE_BONUS, CITY_BUILDINGS, cityIncome, maxUnits, MAX_CITY_LEVEL, techCost, turnIncome, UNITS, type BuildingId, type UnitType } from '../progression/economy';
 import { TRIBES } from '../progression/rivals';
 import { updateRating } from '../chess/rating';
 
@@ -42,7 +42,67 @@ export function initialReveal(s: GameState) {
 }
 
 export function income(s: GameState): number {
-  return turnIncome(playerCities(s));
+  return turnIncome(playerCities(s)) + playerCities(s).reduce((n, c) => n + cityTrade(s, c), 0);
+}
+
+/** Casillas de mar conectadas con la costa de una ciudad (8 vecinos). */
+function seaFrom(s: GameState, c: City): Set<number> {
+  const N = s.world.size;
+  const seen = new Set<number>();
+  const q: number[] = [];
+  for (let dy = -1; dy <= 1; dy++)
+    for (let dx = -1; dx <= 1; dx++) {
+      const x = c.x + dx;
+      const y = c.y + dy;
+      if ((dx || dy) && inBounds(s, x, y) && isWater(s, x, y)) {
+        seen.add(y * N + x);
+        q.push(y * N + x);
+      }
+    }
+  for (let h = 0; h < q.length; h++) {
+    const x = q[h] % N;
+    const y = (q[h] - x) / N;
+    for (let dy = -1; dy <= 1; dy++)
+      for (let dx = -1; dx <= 1; dx++) {
+        const nx = x + dx;
+        const ny = y + dy;
+        if (!inBounds(s, nx, ny) || !isWater(s, nx, ny) || seen.has(ny * N + nx)) continue;
+        seen.add(ny * N + nx);
+        q.push(ny * N + nx);
+      }
+  }
+  return seen;
+}
+
+/** Otras ciudades tuyas con puerto a las que se llega por mar desde esta (rutas comerciales). */
+export function tradePartners(s: GameState, c: City): City[] {
+  if (c.owner !== 'player' || !hasBuilding(c, 'port')) return [];
+  const sea = seaFrom(s, c);
+  const N = s.world.size;
+  return playerCities(s).filter((o) => {
+    if (o.id === c.id || !hasBuilding(o, 'port')) return false;
+    for (let dy = -1; dy <= 1; dy++) for (let dx = -1; dx <= 1; dx++) if (sea.has((o.y + dy) * N + o.x + dx)) return true;
+    return false;
+  });
+}
+
+/** Estrellas extra por turno de esta ciudad gracias al comercio marítimo. */
+export function cityTrade(s: GameState, c: City): number {
+  return tradePartners(s, c).length ? TRADE_BONUS : 0;
+}
+
+/** Enciende los faros junto a (x, y): +gema y se ve el mar alrededor. Devuelve los faros encendidos. */
+export function claimLighthouses(s: GameState, x: number, y: number): { lit: Site[]; fresh: number[] } {
+  const lit: Site[] = [];
+  const fresh: number[] = [];
+  for (const site of s.world.sites)
+    if (site.kind === 'lighthouse' && !site.used && dist(site, { x, y }) <= 1) {
+      site.used = true;
+      s.gems += LIGHTHOUSE_GEMS;
+      lit.push(site);
+      fresh.push(...revealAround(s, site.x, site.y, 3));
+    }
+  return { lit, fresh };
 }
 
 export function endTurn(s: GameState): number {
