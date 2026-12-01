@@ -35,6 +35,7 @@ export class MapView {
   /** Avisa cuando el mapa queda fuera de la vista (o vuelve a verse). */
   onLostChange: (lost: boolean) => void = () => {};
   private lost = false;
+  private targetList: { x: number; y: number }[] = [];
   private interactive = true;
 
   static async create(parent: HTMLElement): Promise<MapView> {
@@ -524,6 +525,26 @@ export class MapView {
 
   /** Lo que sobresale de su casilla (insignias, nombres, unidades) también se puede tocar. */
   private pickAt(wx: number, wy: number): { x: number; y: number } | null {
+    // Con una unidad seleccionada, los puntos blancos de movimiento tienen prioridad sobre
+    // etiquetas de ciudades, unidades y edificios que puedan taparlos
+    if (this.targetList.length) {
+      const r = Math.max(30, 26 / this.zoom);
+      let best: { x: number; y: number } | null = null;
+      let bd = r;
+      for (const t of this.targetList) {
+        const p = toScreen(t.x, t.y);
+        const d = Math.hypot(wx - p.x, (wy - p.y) * 1.3);
+        if (d < bd) {
+          bd = d;
+          best = t;
+        }
+      }
+      if (best) return best;
+      // Dentro del rombo de una casilla alcanzable también cuenta
+      const f = fromScreen(wx, wy);
+      const hit = this.targetList.find((t) => t.x === f.x && t.y === f.y);
+      if (hit) return hit;
+    }
     const inside = (c: Container, pad = 6) => {
       const b = c.getLocalBounds();
       const x0 = c.x + b.x * c.scale.x - pad;
@@ -541,6 +562,7 @@ export class MapView {
   }
 
   showTargets(list: { x: number; y: number }[]) {
+    this.targetList = list.map((t) => ({ x: t.x, y: t.y }));
     this.targets.clear();
     // Puntos blancos sobre las casillas alcanzables (como en Polytopia), por encima de árboles y montañas
     for (const t of list) {
