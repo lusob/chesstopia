@@ -12,11 +12,14 @@ import { setSoundEnabled, sfx } from '../../ui/sounds';
 import { TRIBES } from '../../progression/rivals';
 import { pop, push } from '../router';
 import { openStats } from './stats';
+import { openSettings } from './settings';
+import { openGuide } from './guide';
+import { bossElo, lastSettings, rememberSettings, type Settings } from '../../state/settings';
 
 declare const __APP_VERSION__: string;
 
 export interface MenuActions {
-  newGame: () => void;
+  newGame: (settings: Settings) => void;
   continueGame: () => void;
   loadState: (s: import('../../state/store').GameState) => void;
   daily: () => void;
@@ -65,9 +68,18 @@ export function openMenu(a: MenuActions) {
     `✨ ${t('menu.new')}`,
     async () => {
       if (has && !(await confirmDialog(t('menu.newConfirm')))) return;
-      deleteSave();
-      pop();
-      a.newGame();
+      // Primero los ajustes de la partida (nivel de los jefes, reloj, mapa…)
+      openSettings({
+        mode: 'new',
+        initial: lastSettings(),
+        onDone: (st) => {
+          rememberSettings(st);
+          deleteSave();
+          pop(); // ajustes
+          pop(); // portada
+          a.newGame(st);
+        },
+      });
     },
     has ? 'btn big new-game secondary' : 'btn primary big new-game play-btn',
   );
@@ -106,7 +118,10 @@ export function openMenu(a: MenuActions) {
     h(
       'div',
       { class: 'tribe-row' },
-      ...TRIBES.map((tr, i) => h('div', { class: 'tribe', style: `--c:${tr.colorCss};--i:${i}`, title: `${t(tr.key)} · ELO ${tr.elo}` }, h('span', { class: 'face' }, tr.bossIcon), h('small', {}, String(tr.elo)))),
+      ...TRIBES.map((tr, i) => {
+        const elo = bossElo(tr.elo, s?.settings ?? lastSettings());
+        return h('div', { class: 'tribe', style: `--c:${tr.colorCss};--i:${i}`, title: `${t(tr.key)} · ELO ${elo}` }, h('span', { class: 'face' }, tr.bossIcon), h('small', {}, String(elo)));
+      }),
     ),
   );
 
@@ -120,6 +135,30 @@ export function openMenu(a: MenuActions) {
       'div',
       { class: 'cover-top' },
       h('span', { class: 'spacer' }),
+      h('button', { class: 'icon-disc guide-btn', 'aria-label': t('menu.guide'), title: t('menu.guide'), onclick: () => (sfx('click'), openGuide()) }, '📖'),
+      has
+        ? h('button', {
+            class: 'icon-disc settings-btn',
+            'aria-label': t('menu.settings'),
+            title: t('menu.settings'),
+            onclick: () => {
+              sfx('click');
+              openSettings({
+                mode: 'game',
+                initial: store.s.settings,
+                onDone: (st) => {
+                  st.mapSize = store.s.settings.mapSize; // el mapa no cambia a mitad de partida
+                  store.update((g) => (g.settings = st));
+                  rememberSettings(st);
+                  pop();
+                  pop(); // vuelve a la portada redibujada con los nuevos ELO
+                  openMenu(a);
+                  toast(t('settings.saved'));
+                },
+              });
+            },
+          }, '⚙')
+        : null,
       has ? h('button', { class: 'icon-disc', 'aria-label': t('menu.export'), title: t('menu.export'), onclick: () => exportSave(store.s) }, '💾') : null,
       h('button', { class: 'icon-disc', 'aria-label': t('menu.import'), title: t('menu.import'), onclick: () => file.click() }, '📂'),
       has ? soundBtn : null,

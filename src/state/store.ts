@@ -3,6 +3,7 @@ import { INITIAL_RATING, type Rating } from '../chess/rating';
 import { STARTING_TECHS, type ThemeId } from '../progression/techTree';
 import { STARTING_STARS, type UnitType } from '../progression/economy';
 import type { WorldData } from '../world/mapgen';
+import { DEFAULT_SETTINGS, initialPuzzleRating, type Settings } from './settings';
 
 export interface Unit {
   id: number;
@@ -64,17 +65,20 @@ export interface GameState {
   captureFx: string;
   ownedCaptureFx: string[];
   sound: boolean;
+  /** Ajustes de esta partida (nivel de los jefes, reloj, ataques…). */
+  settings: Settings;
 }
 
-export function newGameState(world: WorldData): GameState {
+export function newGameState(world: WorldData, settings: Settings = DEFAULT_SETTINGS): GameState {
+  const r0 = initialPuzzleRating(settings, INITIAL_RATING.r);
   return {
     version: 1,
     createdAt: Date.now(),
     turn: 1,
     stars: STARTING_STARS,
     gems: 0,
-    rating: { ...INITIAL_RATING },
-    ratingHistory: [INITIAL_RATING.r],
+    rating: { ...INITIAL_RATING, r: r0 },
+    ratingHistory: [r0],
     techs: [...STARTING_TECHS],
     world,
     revealed: [],
@@ -101,6 +105,7 @@ export function newGameState(world: WorldData): GameState {
     captureFx: 'launch',
     ownedCaptureFx: ['fade', 'launch'],
     sound: true,
+    settings: { ...settings },
   };
 }
 

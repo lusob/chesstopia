@@ -9,6 +9,7 @@ import { uciToMove } from '../../chess/puzzles';
 import { engineSettings, pickMove, PLAYER_COLOR_CSS, TRIBES, type Tribe } from '../../progression/rivals';
 import { BATTLE_RULES, battleReward, celebrationTier, type BattleKind, type Helps, type UnitType } from '../../progression/economy';
 import { store } from '../../state/store';
+import { CLOCK_FACTOR } from '../../state/settings';
 import { helpsText, t } from '../../i18n';
 import { button, confirmDialog, h, modal, toast } from '../../ui/dialogs';
 import { sfx } from '../../ui/sounds';
@@ -33,7 +34,9 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
   const helps = { ...helpsIn };
   let thinking = false;
   let over = false;
-  const base = rules.minutes * 60_000;
+  // Reloj relajado (ajustes): el doble de minutos
+  const minutes = rules.minutes * CLOCK_FACTOR[store.s.settings?.clock ?? 'normal'];
+  const base = minutes * 60_000;
   const clocks = { w: base, b: base };
   clocks[playerColor] += helps.time * 60_000;
   const incMs = rules.incSec * 1000;
@@ -54,7 +57,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
       'div',
       { class: 'scene-head' },
       h('div', { class: 'boss-avatar' }, tribe.bossIcon),
-      h('div', { class: 'titles' }, h('h2', {}, title), h('p', {}, `${sub} · ⏱ ${rules.minutes}+${rules.incSec}`)),
+      h('div', { class: 'titles' }, h('h2', {}, title), h('p', {}, `${sub} · ⏱ ${minutes}+${rules.incSec}`)),
     ),
     h('div', { class: 'play-area' }, h('div', { class: 'board-col' }, clockBoss, boardWrap, clockMe), h('div', { class: 'side' }, status, helpRow)),
   );
@@ -125,7 +128,7 @@ export function openBattle(tribeId: number, kind: BattleKind, helpsIn: Helps, st
     h('div', { class: 'boss-big' }, tribe.bossIcon),
     h('h2', {}, title),
     h('p', {}, sub),
-    h('p', {}, t(final ? 'battle.intro' : 'battle.introSkirmish')),
+    h('p', {}, t(final ? 'battle.intro' : 'battle.introSkirmish', { min: minutes })),
     h('p', { class: 'muted' }, helpsText(helps)),
     helps.undo ? null : h('p', { class: 'muted small' }, t('battle.undoHint')),
     helps.time ? h('p', { class: 'muted' }, t('battle.timeBonus', { n: helps.time })) : null,

@@ -3,6 +3,7 @@ import { registerSW } from 'virtual:pwa-register';
 import { store, newGameState, type GameState } from './state/store';
 import { loadGame, saveGame } from './state/save';
 import { generateWorld } from './world/mapgen';
+import { DEFAULT_SETTINGS, MAP_SIZES, type Settings } from './state/settings';
 import { initialReveal, resolvePending } from './world/world';
 import { loseCity } from './world/rivals';
 import { TRIBES } from './progression/rivals';
@@ -47,16 +48,17 @@ function startWith(s: GameState) {
   }
 }
 
-function newGame(seed?: number) {
+function newGame(seed?: number, settings: Settings = DEFAULT_SETTINGS) {
   const sd = seed ?? Math.floor(Math.random() * 2 ** 31);
-  const s = newGameState(generateWorld(sd));
+  const m = MAP_SIZES[settings.mapSize];
+  const s = newGameState(generateWorld(sd, m.size, m.island), settings);
   initialReveal(s);
   startWith(s);
 }
 
 const menu = () =>
   openMenu({
-    newGame: () => newGame(),
+    newGame: (st) => newGame(undefined, st),
     continueGame: () => {
       if (!started && store.state) startWith(store.state);
     },

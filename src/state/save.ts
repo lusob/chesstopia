@@ -1,4 +1,5 @@
 // Persistencia en localStorage + exportar/importar progreso.
+import { normalize } from './settings';
 import type { GameState } from './store';
 import { BOARD_THEMES, DEFAULT_BOARD } from '../chess/board';
 import { CAPTURE_STYLES, DEFAULT_CAPTURE, DEFAULT_FX, DEFAULT_PIECES, FX_STYLES, PIECE_SETS } from '../progression/cosmetics';
@@ -35,6 +36,7 @@ export function migrate(s: GameState): GameState {
   s.lastRaidTurn ??= 0;
   // v0.7: islotes, pecios y faros (solo en mar aún sin descubrir)
   if (!s.world.sea) addSea(s.world, new Set(s.revealed));
+  s.settings = normalize(s.settings);
   return s;
 }
 

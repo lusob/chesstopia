@@ -35,6 +35,10 @@ No accounts, no ads, no server: it is a static site (GitHub Pages) and works off
 - **Ruins and master towers**: one-shot surprise puzzles with rewards (★, 💎, map).
 - **Battles**: put a unit next to a rival city and challenge the tribe. The tougher the boss, the
   bigger the victory celebration.
+- **Settings** (⚙, chosen when starting a new game and changeable later): your chess ELO (the 5 bosses
+  sit from −400 to +400 around it, and the first puzzles start accordingly), a relaxed ×2 battle clock,
+  bosses that grow or not, rival raids on/off, and map size (small / normal / large).
+- **Guide** (📖 on the cover and in settings): how every part of the game works, in Spanish and English.
 - **Daily challenge** (🔥) with streaks, a **shop** (🎨, with 💎) with textured boards (wood, marble,
   volcano, galaxy…), piece sets (carved wood, ice, gold & obsidian, low-poly heroes…), capture animations (sent flying,
   shattered, explosion, stardust) and victory celebrations, **parents’ panel** with stats,

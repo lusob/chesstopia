@@ -5,6 +5,7 @@ import { dist, mulberry32, type City } from './mapgen';
 import { nameCity, playerCities } from './world';
 import { MAX_CITY_LEVEL } from '../progression/economy';
 import { TRIBES } from '../progression/rivals';
+import { bossElo } from '../state/settings';
 import type { Lang } from './names';
 
 export const RIVAL_RULES = {
@@ -30,8 +31,12 @@ export const tribeCities = (s: GameState, tribe: number) => s.world.cities.filte
 
 /** ELO extra de los jefes y guerreros de una tribu por lo que ha crecido. */
 export function eloBonus(s: GameState, tribe: number): number {
+  if (s.settings?.growth === false) return 0;
   return Math.min(RIVAL_RULES.maxEloBonus, (s.rivalPower[tribe] ?? 0) * RIVAL_RULES.eloPerPower);
 }
+
+/** Desplazamiento del ELO de un jefe por tu nivel (ajustes). */
+export const eloShiftFor = (s: GameState, tribe: number) => bossElo(TRIBES[tribe].elo, s.settings) - TRIBES[tribe].elo;
 
 /** ¿Murallas, o una unidad tuya dentro o al lado de la ciudad? Entonces se defiende sola. */
 export const guarded = (s: GameState, c: City) => !!c.buildings?.includes('walls') || s.units.some((u) => dist(u, c) <= 1);
@@ -62,7 +67,7 @@ function grow(s: GameState, tribe: number, rand: () => number): RivalEvent | nul
 }
 
 function raid(s: GameState, rand: () => number): RivalEvent | null {
-  if (s.turn < RIVAL_RULES.raidFrom || s.threat || s.turn - s.lastRaidTurn < RIVAL_RULES.raidGap) return null;
+  if (s.settings?.raids === false || s.turn < RIVAL_RULES.raidFrom || s.threat || s.turn - s.lastRaidTurn < RIVAL_RULES.raidGap) return null;
   const targets: { city: City; tribe: number }[] = [];
   for (const c of playerCities(s)) {
     if (c.capital) continue; // las capitales no se pierden

@@ -235,7 +235,7 @@ export class Game {
       const helps = battleHelps(att, kind);
       p.append(
         h('h3', {}, c.capital ? `${tribe.bossIcon} ${t('tile.rivalCapital', { name: c.name ?? '', tribe: t(tribe.key) })}` : `🏘 ${t('tile.rivalCity', { name: c.name ?? '', tribe: t(tribe.key) })}`),
-        h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset + R.eloBonus(s, c.owner), style: t(`style.${tribe.style}`) })),
+        h('p', { class: 'muted' }, t('battle.boss', { icon: '', elo: tribe.elo + BATTLE_RULES[kind].eloOffset + R.eloBonus(s, c.owner) + R.eloShiftFor(s, c.owner), style: t(`style.${tribe.style}`) })),
         ...(R.eloBonus(s, c.owner) ? [h('p', { class: 'muted small growth' }, t('rival.growth', { n: R.eloBonus(s, c.owner) }))] : []),
         h('p', { class: 'muted small' }, W.attackStatus(s, c) === 'ok' ? helpsText(helps) : `⏳ ${t(`why.${W.attackStatus(s, c)}`)}`),
         button(`⚔ ${t(c.capital ? 'act.battle' : 'act.skirmish')}`, () => this.battle(c), `btn primary ${c.capital ? 'battle-btn' : 'skirmish-btn'}`, W.attackStatus(s, c) !== 'ok'),
@@ -430,7 +430,7 @@ export class Game {
     if (W.attackStatus(s, c) !== 'ok') return;
     await this.zoomTo(c.x, c.y);
     const stake = [...att].sort((a, b) => UNITS[b.type].cost - UNITS[a.type].cost)[0];
-    const bonus = R.eloBonus(s, tribeId);
+    const bonus = R.eloBonus(s, tribeId) + R.eloShiftFor(s, tribeId);
     openBattle(tribeId, kind, battleHelps(att, kind), stake.type, () => store.update((st) => W.startBattle(st, c.id)), async (o) => {
       await this.backFromPuzzle(c.x, c.y);
       if (o === 'lose') {

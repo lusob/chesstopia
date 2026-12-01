@@ -1953,3 +1953,206 @@ body.has-scene .tutorial {
 
 /* Deshacer tras un mate: separado de «Continuar» */
 .battle-end .undo-end-btn { margin: 0 10px 8px 0; }
+
+/* ---------- Ajustes ---------- */
+.settings-scene,
+.guide-scene {
+  background: #f7fafc;
+  display: flex;
+  flex-direction: column;
+}
+.settings-scene .scene-head,
+.guide-scene .scene-head {
+  background: var(--primary);
+  position: sticky;
+  top: 0;
+  z-index: 2;
+}
+.guide-link {
+  color: #fff;
+  border-color: #ffffff66 !important;
+  white-space: nowrap;
+}
+.settings-body {
+  padding: 14px 16px 8px;
+  max-width: 640px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+.set-card {
+  background: #fff;
+  border-radius: var(--radius);
+  padding: 12px 16px 14px;
+  box-shadow: 0 2px 8px #0001;
+}
+.set-card h3 {
+  margin: 0 0 4px;
+  font-size: 18px;
+}
+.set-card p {
+  margin: 2px 0 8px;
+}
+.settings-scene .small {
+  font-size: 14px;
+}
+.settings-scene .center {
+  text-align: center;
+}
+.elo-row {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+.elo-num {
+  font-size: 40px;
+  font-weight: 800;
+  color: var(--primary-d);
+  min-width: 3.2ch;
+  line-height: 1;
+}
+.elo-slider {
+  flex: 1;
+  min-width: 0;
+  accent-color: var(--primary);
+  height: 32px;
+}
+.elo-presets,
+.guide-index {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 6px 0 4px;
+}
+.settings-scene .chip,
+.guide-scene .chip {
+  font: inherit;
+  font-size: 14px;
+  border: 2px solid #cbd5e0;
+  background: #fff;
+  color: var(--ink);
+  border-radius: 999px;
+  padding: 4px 12px;
+  cursor: pointer;
+}
+.settings-scene .chip.on {
+  border-color: var(--primary);
+  background: #ebf4ff;
+  color: var(--primary-d);
+  font-weight: 700;
+}
+.bosses-title {
+  margin: 8px 0 4px !important;
+  font-weight: 700;
+}
+.boss-preview {
+  display: flex;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+.boss-chip {
+  display: flex;
+  align-items: center;
+  gap: 4px;
+  border-radius: 999px;
+  padding: 2px 10px 2px 4px;
+  background: color-mix(in srgb, var(--c) 14%, #fff);
+  border: 2px solid var(--c);
+}
+.boss-chip .face {
+  font-size: 22px;
+  line-height: 1;
+}
+.seg {
+  display: flex;
+  gap: 0;
+  border-radius: 14px;
+  overflow: hidden;
+  border: 2px solid #cbd5e0;
+  margin: 6px 0 4px;
+}
+.seg-btn {
+  flex: 1;
+  font: inherit;
+  font-weight: 700;
+  padding: 8px 6px;
+  border: 0;
+  background: #fff;
+  color: var(--muted);
+  cursor: pointer;
+}
+.seg-btn + .seg-btn {
+  border-left: 2px solid #cbd5e0;
+}
+.seg-btn.on {
+  background: var(--primary);
+  color: #fff;
+}
+.settings-foot {
+  position: sticky;
+  bottom: 0;
+  padding: 10px 16px max(12px, env(safe-area-inset-bottom));
+  background: linear-gradient(#f7fafc00, #f7fafc 35%);
+  display: flex;
+  justify-content: center;
+  margin-top: auto;
+}
+.settings-done {
+  min-width: min(100%, 320px);
+}
+
+/* ---------- Guía ---------- */
+.guide-body {
+  padding: 12px 16px 24px;
+  max-width: 720px;
+  width: 100%;
+  margin: 0 auto;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+.guide-index .chip {
+  font-size: 20px;
+  padding: 4px 10px;
+}
+.guide-sec {
+  background: #fff;
+  border-radius: var(--radius);
+  box-shadow: 0 2px 8px #0001;
+  scroll-margin-top: 80px;
+}
+.guide-sec summary {
+  font-size: 19px;
+  font-weight: 800;
+  padding: 12px 16px;
+  cursor: pointer;
+  list-style: none;
+}
+.guide-sec summary::-webkit-details-marker {
+  display: none;
+}
+.guide-sec summary::after {
+  content: '▸';
+  float: right;
+  color: var(--muted);
+  transition: transform 0.2s;
+}
+.guide-sec[open] summary::after {
+  transform: rotate(90deg);
+}
+.guide-text {
+  padding: 0 16px 12px;
+  line-height: 1.45;
+}
+.guide-text p {
+  margin: 0 0 8px;
+}
+.guide-text ul {
+  margin: 0 0 8px;
+  padding-left: 20px;
+}
+.guide-text li {
+  margin: 3px 0;
+}

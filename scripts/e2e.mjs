@@ -62,6 +62,16 @@ async function steps(name, page, errors) {
   if (lang !== want) throw new Error(`${name}: idioma ${lang}, se esperaba ${want}`);
   const newGameText = await page.locator('.cover .new-game').innerText();
   if (!newGameText.includes(want === 'es' ? 'Nueva partida' : 'New game')) throw new Error(`${name}: portada sin traducir (${newGameText})`);
+  // Nueva partida → pantalla de ajustes (nivel de los jefes) y guía
+  await page.locator('.cover .new-game').click();
+  await page.waitForSelector('.settings-scene .elo-slider');
+  await page.locator('.elo-slider').fill('1600');
+  const firstBoss = await page.locator('.boss-chip b').first().innerText();
+  if (firstBoss !== '1200') throw new Error(`${name}: con ELO 1600 el primer jefe debería ser 1200 (${firstBoss})`);
+  await page.locator('.guide-link').click();
+  await page.waitForSelector('.guide-scene .guide-sec[open]');
+  await page.locator('.guide-scene .close-btn').click();
+  await page.locator('.settings-scene .close-btn').click();
   await page.goto(`${URL}?seed=42`);
   await page.waitForFunction(() => window.__ct?.game && window.__ct.store.state);
   await page.waitForTimeout(800);
